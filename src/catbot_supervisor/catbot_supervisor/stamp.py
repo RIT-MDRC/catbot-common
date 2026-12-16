@@ -1,6 +1,6 @@
 """Reader for the build stamp both machine build scripts write.
 
-Format is key=value lines (head, built_at, scope, jobs) at
+Format is key=value lines (head, common, built_at, scope, jobs) at
 install/.catbot-build-stamp, written only after a successful full
 build. Supervisor status uses the head to prove both machines run
 the same common commit; a missing or malformed stamp is reported
