@@ -21,6 +21,13 @@ jobs:
           name: unit-reports
           path: |
             **/*-tests.xml
+  build-core:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build-core fixture harness
+        run: bash tools/test-build-core.sh
   ros:
     runs-on: ubuntu-22.04
     container: ros:humble-ros-base-jammy

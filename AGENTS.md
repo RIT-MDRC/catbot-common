@@ -20,13 +20,19 @@ machine repos.
   motor-space math in common. Exact transmission kinematics
   lives in Foundation in the Pi repo.
 - `tests/fixtures/contract.json` stays authoritative in the Pi
-  repo until the Phase 3 consumer switch decides its home; do
-  not fork a copy here.
+  repo; do not fork a copy here.
+- `tools/build-core.sh` is the shared build logic both machine
+  wrappers source. It must not import ROS packages. The profile
+  contract (variables and hooks a wrapper sets) is documented in
+  its header; changing it means updating both wrappers in the
+  same pin bump. Machine build-mode defaults stay in each
+  repo's `colcon_defaults.yaml`, not here.
 
 ## Verification
 
 CI (`.github/workflows/policy.yml`) is authoritative: unit
-tests for description and supervisor core, plus a ROS Humble
+tests for description and supervisor core, the build-core
+fixture harness (`tools/test-build-core.sh`), plus a ROS Humble
 build of all three packages standalone. Run the unit suite
 locally with:
 

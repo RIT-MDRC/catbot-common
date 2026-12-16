@@ -25,8 +25,16 @@ pair, it stays in that machine's repo.
    The Pi and Orin entry nodes live in their machine repos
    (`catbot_supervisor_pi`, `catbot_supervisor_orin`).
 
-`tools/build-core.sh` (shared build logic, per-machine wrappers
-in each repo) lands in a later phase.
+4. `tools/build-core.sh` — shared workspace build logic both
+   machines execute: guards, lock, targeted stale-tree cleans,
+   prefix-path prune, colcon invocation, install verification,
+   build stamp. Each machine repo keeps a thin wrapper
+   (`build.sh` on the Pi, `services/build.sh` on the Orin) that
+   sets only its profile (workspace, verify packages, jobs,
+   guard messages, hooks) and sources the core from the pinned
+   submodule. The profile contract is documented in the core's
+   header; `tools/test-build-core.sh` is its fixture harness.
+   Build-mode defaults stay per-machine in `colcon_defaults.yaml`.
 
 ## Consumption
 
@@ -38,7 +46,7 @@ adopt consciously. Machine-only changes need no cross-repo PR.
 
 ## Status
 
-Phase 2 of the shared-core plan: populated inert. Consumers
-switch in Phase 3; until then the machine repos still build
-from their own copies and this repo affects nothing on the
-robot.
+Phases 2-3 of the shared-core plan are done: both machine repos
+consume this repo as their pinned submodule. Phase 4 adds the
+shared build core above; on-robot full-clean verification is
+Phase 5.
