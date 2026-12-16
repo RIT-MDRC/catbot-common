@@ -518,7 +518,9 @@ build_main() {
     write_build_stamp
     prune_build_logs
 
-    note "${BUILD_FINAL_NOTE:-Build verified. Source the workspace with: source install/setup.bash}"
+    if [[ ${BUILD_FINAL_NOTE:-} != none ]]; then
+        note "${BUILD_FINAL_NOTE:-Build verified. Source the workspace with: source install/setup.bash}"
+    fi
 }
 
 # Executed directly only for the cli/ros-build.js helper:
