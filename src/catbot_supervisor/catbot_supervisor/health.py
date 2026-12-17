@@ -3,12 +3,36 @@
 import math
 import os
 from pathlib import Path
+from typing import TypedDict
+
+
+class _HealthSampleOptional(TypedDict, total=False):
+    foundation_pid: int
+
+
+class HealthSample(_HealthSampleOptional):
+    """One PiHealth.sample() result; foundation_pid appears once known."""
+
+    sample_monotonic_seconds: float
+    cpu_count: int | None
+    interface: str
+    interface_state: str
+    temperature_c: float | None
+    system_cpu_headroom_percent: float | None
+    foundation_cpu_percent_one_core: float | None
+    policy_only_baseline_percent_one_core: float
+    baseline_source: str
+    errors: list[str]
 
 
 class PiHealth:
     def __init__(
-        self, interface="eth0", foundation_pid=0, proc=Path("/proc"), sys=Path("/sys")
-    ):
+        self,
+        interface: str = "eth0",
+        foundation_pid: int = 0,
+        proc: Path = Path("/proc"),
+        sys: Path = Path("/sys"),
+    ) -> None:
         if not interface or Path(interface).name != interface:
             msg = "Expected a network interface name"
             raise ValueError(msg)
@@ -18,8 +42,8 @@ class PiHealth:
         self.process_previous = None
         self.ticks_per_second = os.sysconf("SC_CLK_TCK")
 
-    def sample(self, now):
-        result = {
+    def sample(self, now: float) -> HealthSample:
+        result: HealthSample = {
             "sample_monotonic_seconds": now,
             "cpu_count": os.cpu_count(),
             "interface": self.interface,
@@ -66,7 +90,7 @@ class PiHealth:
             result["errors"].append(f"temperature: {error}")
         return result
 
-    def _sample_foundation(self, result, now):
+    def _sample_foundation(self, result: HealthSample, now: float) -> None:
         if not self.pid:
             matches = []
             for entry in self.proc.iterdir():
@@ -109,7 +133,7 @@ class PiHealth:
         self.process_previous = ticks, now, started
         result["foundation_pid"] = self.pid
 
-    def _temperature_c(self):
+    def _temperature_c(self) -> float:
         temperature = (
             float((self.sys / "class/thermal/thermal_zone0/temp").read_text()) / 1000
         )
@@ -119,7 +143,7 @@ class PiHealth:
         return temperature
 
 
-def compute_warning(sample, min_headroom=10.0):
+def compute_warning(sample: HealthSample, min_headroom: float = 10.0) -> str:
     """Report CPU telemetry and capacity without gating motion."""
     issues = [
         error for error in sample["errors"] if error.startswith(("cpu:", "foundation:"))
@@ -134,7 +158,9 @@ def compute_warning(sample, min_headroom=10.0):
     return "; ".join(issues)
 
 
-def health_reason(sample, min_headroom=10.0, max_temperature=80.0):
+def health_reason(
+    sample: HealthSample, min_headroom: float = 10.0, max_temperature: float = 80.0
+) -> str:
     """Require network and temperature health; CPU conditions are advisory."""
     errors = [
         error
