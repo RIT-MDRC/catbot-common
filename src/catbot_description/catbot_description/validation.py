@@ -7,8 +7,6 @@ protocol, supervisor configuration) so the copies cannot drift.
 import math
 from collections.abc import Mapping
 
-# Unvalidated JSON-shaped data: profile/protocol documents before the
-# validators in this package have checked them. Never bare Any.
 JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
 JsonObject = dict[str, JsonValue]
 
