@@ -27,7 +27,9 @@ class PiHealth:
             "system_cpu_headroom_percent": None,
             "foundation_cpu_percent_one_core": None,
             "policy_only_baseline_percent_one_core": 50.0,
-            "baseline_source": "reported last-weekend policy-only measurement; approximate",
+            "baseline_source": (
+                "reported last-weekend policy-only measurement; approximate"
+            ),
             "errors": [],
         }
         try:
@@ -83,7 +85,8 @@ class PiHealth:
             if len(matches) != 1:
                 raise ValueError("Set foundation_pid: expected one Foundation process")
             self.pid = matches[0]
-        # comm may contain spaces/parentheses; fields after its final ')' start at stat field 3.
+        # comm may contain spaces/parentheses; fields after its final ')'
+        # start at stat field 3.
         fields = (
             (self.proc / str(self.pid) / "stat").read_text().rsplit(")", 1)[1].split()
         )
