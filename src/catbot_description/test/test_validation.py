@@ -47,7 +47,7 @@ def test_finite_values_returns_list_copy():
     [[1], [1, 2, 3], [1, math.inf], [1, "2"], [1, True], "12"],
 )
 def test_finite_values_rejects_wrong_size_and_non_finite(values):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="v must contain"):
         finite_values(values, 2, "v")
 
 

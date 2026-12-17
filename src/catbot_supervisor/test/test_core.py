@@ -119,7 +119,7 @@ def test_gate_tracks_actions_in_ready_but_only_forwards_running():
 
 
 @pytest.mark.parametrize(
-    "changes,reason",
+    ("changes", "reason"),
     [
         ({"session": "other"}, "session"),
         ({"stamp": 99.0}, "stale"),
@@ -192,7 +192,10 @@ def test_open_or_armed_gate_never_resynchronizes_a_gap(mode):
     assert not action(gate, sequence=3, stamp=100.02)
     assert gate.action_sequence == 1
     assert gate.mode == (Mode.DEGRADED if mode != Mode.HOLDING else Mode.HOLDING)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"Robot must be ready or holding|Cannot start policy motion",
+    ):
         gate.start(10.03)
 
 
@@ -204,7 +207,7 @@ def test_timestamp_regression_even_if_age_is_fresh():
 
 
 @pytest.mark.parametrize(
-    "fault,reason",
+    ("fault", "reason"),
     [
         ("heartbeat", "heartbeat lost"),
         ("actions", "action stream stale"),
@@ -316,13 +319,15 @@ def test_session_restart_latches_until_explicit_recovery():
 
 @pytest.mark.parametrize("value", [0, -1, math.nan, math.inf])
 def test_invalid_limits_fail_closed(value):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Link limits must be positive and finite"):
         Limits(action_age=value)
 
 
 def test_running_requires_ready_and_fresh_action():
     gate = healthy(Mode.IDLE)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="Robot must be ready or holding before running"
+    ):
         gate.start(10.02)
     gate.mode = Mode.READY
     with pytest.raises(ValueError, match="stale"):
@@ -507,7 +512,7 @@ def test_gate_link_recovery_disarms_latch_without_fresh_action():
 
 
 def test_freshness_latch_window_must_be_positive():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Freshness latch window must be positive"):
         FreshnessLatch(window=0)
 
 
@@ -537,7 +542,7 @@ def test_delayed_queue_never_refreshes_action_watchdog():
 
 
 @pytest.mark.parametrize(
-    "changes,expected",
+    ("changes", "expected"),
     [
         ({"heartbeat_at": None}, "Orin heartbeat lost"),
         ({"orin_degraded": True}, "Orin reported degraded"),
