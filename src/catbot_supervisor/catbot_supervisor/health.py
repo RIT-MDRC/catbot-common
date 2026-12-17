@@ -44,50 +44,7 @@ class PiHealth:
         except (OSError, ValueError, IndexError) as error:
             result["errors"].append(f"cpu: {error}")
         try:
-            if not self.pid:
-                matches = []
-                for entry in self.proc.iterdir():
-                    if not entry.name.isdecimal():
-                        continue
-                    try:
-                        args = (entry / "cmdline").read_bytes().split(b"\0")
-                    except OSError:
-                        continue
-                    if b"foundation.main" in args or any(
-                        arg.endswith(
-                            (b"/foundation/main", b"/foundation/foundation/main.py")
-                        )
-                        for arg in args
-                    ):
-                        matches.append(int(entry.name))
-                if len(matches) != 1:
-                    raise ValueError(
-                        "Set foundation_pid: expected one Foundation process"
-                    )
-                self.pid = matches[0]
-            # comm may contain spaces/parentheses; fields after its final ')' start at stat field 3.
-            fields = (
-                (self.proc / str(self.pid) / "stat")
-                .read_text()
-                .rsplit(")", 1)[1]
-                .split()
-            )
-            ticks, started = int(fields[11]) + int(fields[12]), int(fields[19])
-            if self.process_previous is not None:
-                previous_ticks, previous_now, previous_started = self.process_previous
-                if (
-                    started == previous_started
-                    and now > previous_now
-                    and ticks >= previous_ticks
-                ):
-                    result["foundation_cpu_percent_one_core"] = (
-                        100
-                        * (ticks - previous_ticks)
-                        / self.ticks_per_second
-                        / (now - previous_now)
-                    )
-            self.process_previous = ticks, now, started
-            result["foundation_pid"] = self.pid
+            self._sample_foundation(result, now)
         except (OSError, ValueError, IndexError) as error:
             result["errors"].append(f"foundation: {error}")
             self.pid = 0
@@ -101,16 +58,59 @@ class PiHealth:
         except OSError as error:
             result["errors"].append(f"network: {error}")
         try:
-            temperature = (
-                float((self.sys / "class/thermal/thermal_zone0/temp").read_text())
-                / 1000
-            )
-            if not math.isfinite(temperature):
-                raise ValueError("non-finite temperature")
-            result["temperature_c"] = temperature
+            result["temperature_c"] = self._temperature_c()
         except (OSError, ValueError) as error:
             result["errors"].append(f"temperature: {error}")
         return result
+
+    def _sample_foundation(self, result, now):
+        if not self.pid:
+            matches = []
+            for entry in self.proc.iterdir():
+                if not entry.name.isdecimal():
+                    continue
+                try:
+                    args = (entry / "cmdline").read_bytes().split(b"\0")
+                except OSError:
+                    continue
+                if b"foundation.main" in args or any(
+                    arg.endswith(
+                        (b"/foundation/main", b"/foundation/foundation/main.py")
+                    )
+                    for arg in args
+                ):
+                    matches.append(int(entry.name))
+            if len(matches) != 1:
+                raise ValueError("Set foundation_pid: expected one Foundation process")
+            self.pid = matches[0]
+        # comm may contain spaces/parentheses; fields after its final ')' start at stat field 3.
+        fields = (
+            (self.proc / str(self.pid) / "stat").read_text().rsplit(")", 1)[1].split()
+        )
+        ticks, started = int(fields[11]) + int(fields[12]), int(fields[19])
+        if self.process_previous is not None:
+            previous_ticks, previous_now, previous_started = self.process_previous
+            if (
+                started == previous_started
+                and now > previous_now
+                and ticks >= previous_ticks
+            ):
+                result["foundation_cpu_percent_one_core"] = (
+                    100
+                    * (ticks - previous_ticks)
+                    / self.ticks_per_second
+                    / (now - previous_now)
+                )
+        self.process_previous = ticks, now, started
+        result["foundation_pid"] = self.pid
+
+    def _temperature_c(self):
+        temperature = (
+            float((self.sys / "class/thermal/thermal_zone0/temp").read_text()) / 1000
+        )
+        if not math.isfinite(temperature):
+            raise ValueError("non-finite temperature")
+        return temperature
 
 
 def compute_warning(sample, min_headroom=10.0):

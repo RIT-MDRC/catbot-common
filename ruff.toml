@@ -3,7 +3,7 @@ line-length = 88
 extend-exclude = ["external"]
 
 [lint]
-select = ["I", "UP", "RUF"]
+select = ["I", "UP", "RUF", "B", "BLE", "S", "TRY", "DTZ", "LOG", "G"]
 ignore = ["TRY003", "TRY004", "RUF100"]
 
 [lint.per-file-ignores]
@@ -12,3 +12,6 @@ ignore = ["TRY003", "TRY004", "RUF100"]
 "**/test/**" = ["S101", "T20", "ANN", "D", "PLR", "SLF"]
 "**/launch_helpers.py" = ["PLC0415", "E402"]
 "**/launch/**" = ["PLC0415", "E402"]
+# Jobs spawns only allowlisted, validated argv lists (no shell); S603
+# cannot see the __init__ validation, so it is exempted for this file.
+"src/catbot_supervisor/catbot_supervisor/jobs.py" = ["S603"]

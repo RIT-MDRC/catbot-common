@@ -343,7 +343,7 @@ class ActionGate:
             self.blend_origin[name] + weight * (value - self.blend_origin[name])
             if name in self.blend_origin
             else value
-            for name, value in zip(names, positions)
+            for name, value in zip(names, positions, strict=True)
         ]
         self.blend_step += 1
         if self.blend_step >= self.blend_steps:
