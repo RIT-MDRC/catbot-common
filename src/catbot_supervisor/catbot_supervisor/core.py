@@ -46,7 +46,8 @@ class Limits:
 
     def __post_init__(self):
         if any(not math.isfinite(v) or v <= 0 for v in vars(self).values()):
-            raise ValueError("Link limits must be positive and finite")
+            msg = "Link limits must be positive and finite"
+            raise ValueError(msg)
 
 
 def status_sequence(value):
@@ -98,7 +99,8 @@ class ActionGate:
             or not isinstance(blend_steps, int)
             or blend_steps < 0
         ):
-            raise ValueError("Blend steps must be a non-negative integer")
+            msg = "Blend steps must be a non-negative integer"
+            raise ValueError(msg)
         self.limits = limits or Limits()
         self.blend_steps = blend_steps
         self.freshness_window = freshness_window
@@ -304,11 +306,14 @@ class ActionGate:
 
     def start(self, now):
         if self.mode not in (Mode.READY, Mode.HOLDING):
-            raise ValueError("Robot must be ready or holding before running")
+            msg = "Robot must be ready or holding before running"
+            raise ValueError(msg)
         if not self.check(now):
             if self.mode == Mode.HOLDING:
-                raise ValueError("Cannot start policy motion: " + self.last_rejection)
-            raise ValueError(self.reason)
+                msg = "Cannot start policy motion: " + self.last_rejection
+                raise ValueError(msg)
+            msg = self.reason
+            raise ValueError(msg)
         self.mode = Mode.RUNNING
         # Every enable edge arms a fresh blend; the node captures the origin
         # with begin_blend before the first action is forwarded.
@@ -323,7 +328,8 @@ class ActionGate:
             or not math.isfinite(value)
             for value in origin.values()
         ):
-            raise ValueError("Blend origin requires finite measured positions")
+            msg = "Blend origin requires finite measured positions"
+            raise ValueError(msg)
         self.blend_origin = dict(origin)
         self.blend_step = 0
 
@@ -356,7 +362,8 @@ class ActionGate:
 
     def recover(self):
         if self.mode != Mode.EMERGENCY:
-            raise ValueError("Recovery requires emergency mode")
+            msg = "Recovery requires emergency mode"
+            raise ValueError(msg)
         probe_sequence = self.probe_sequence
         self.__init__(self.limits, self.blend_steps, self.freshness_window)
         self.probe_sequence = probe_sequence
@@ -424,7 +431,8 @@ class FreshnessLatch:
 
     def __init__(self, window=1.0):
         if not math.isfinite(window) or window <= 0:
-            raise ValueError("Freshness latch window must be positive and finite")
+            msg = "Freshness latch window must be positive and finite"
+            raise ValueError(msg)
         self.window = window
         self.tripped_at = None
         self.tripped_reason = None

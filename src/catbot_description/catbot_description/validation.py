@@ -9,22 +9,26 @@ import math
 
 def finite_number(value, name, *, positive=False):
     if type(value) not in (int, float) or not math.isfinite(value):
-        raise ValueError(f"{name} must be finite numeric data")
+        msg = f"{name} must be finite numeric data"
+        raise ValueError(msg)
     if positive and value <= 0:
-        raise ValueError(f"{name} must be positive")
+        msg = f"{name} must be positive"
+        raise ValueError(msg)
     return value
 
 
 def finite_values(values, size, name, *, allow_bool=False):
     if not isinstance(values, (list, tuple)) or len(values) != size:
-        raise ValueError(f"{name} must contain {size} values")
+        msg = f"{name} must contain {size} values"
+        raise ValueError(msg)
     if any(
         (isinstance(v, bool) and not allow_bool)
         or not isinstance(v, (int, float))
         or not math.isfinite(v)
         for v in values
     ):
-        raise ValueError(f"{name} must contain finite numeric values")
+        msg = f"{name} must contain finite numeric values"
+        raise ValueError(msg)
     return list(values)
 
 
@@ -36,4 +40,5 @@ def validate_positive(values):
             or not math.isfinite(value)
             or value <= 0
         ):
-            raise ValueError(f"{name} must be positive and finite")
+            msg = f"{name} must be positive and finite"
+            raise ValueError(msg)
