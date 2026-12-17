@@ -4,9 +4,12 @@ import math
 
 import pytest
 from catbot_supervisor.core import (
+    BOOT_GRACE_SECONDS,
     ActionGate,
+    FreshnessLatch,
     Limits,
     Mode,
+    is_freshness_reason,
     status_bool,
     status_float,
     status_sequence,
@@ -369,8 +372,6 @@ def test_never_seen_heartbeat_waits_indefinitely_in_boot_and_idle(mode):
 
 @pytest.mark.parametrize("mode", [Mode.HOLDING, Mode.READY, Mode.RUNNING])
 def test_never_seen_heartbeat_is_lost_after_grace_outside_boot_idle(mode):
-    from catbot_supervisor.core import BOOT_GRACE_SECONDS
-
     gate = ActionGate()
     gate.mode = mode
     gate.probe(100.0)
@@ -380,8 +381,6 @@ def test_never_seen_heartbeat_is_lost_after_grace_outside_boot_idle(mode):
 
 
 def test_heartbeat_without_probe_echo_waits_in_boot_and_trips_in_holding():
-    from catbot_supervisor.core import BOOT_GRACE_SECONDS
-
     gate = ActionGate()
     gate.probe(100.0)
     # Heartbeats arrive but never echo a probe: waiting, not lost,
@@ -432,8 +431,6 @@ def test_action_stamp_outside_sanity_bound_is_rejected(stamp):
 
 
 def test_freshness_reason_classification():
-    from catbot_supervisor.core import is_freshness_reason
-
     for reason in (
         "Orin heartbeat lost",
         "Orin probe echo lost",
@@ -460,8 +457,6 @@ def test_freshness_reason_classification():
 
 
 def test_freshness_latch_ignores_transient_gaps_and_latches_persistent_ones():
-    from catbot_supervisor.core import FreshnessLatch
-
     latch = FreshnessLatch(window=1.0)
     assert not latch.due("Orin heartbeat lost", 100.0)
     assert not latch.due("Orin heartbeat lost", 100.99)
@@ -474,8 +469,6 @@ def test_freshness_latch_ignores_transient_gaps_and_latches_persistent_ones():
 
 
 def test_freshness_latch_never_delays_hard_faults():
-    from catbot_supervisor.core import FreshnessLatch
-
     latch = FreshnessLatch(window=1.0)
     assert not latch.due("Orin heartbeat lost", 100.0)
     assert latch.due("malformed policy action", 100.1)
@@ -484,8 +477,6 @@ def test_freshness_latch_never_delays_hard_faults():
 
 
 def test_freshness_latch_clears_on_link_recovery_not_action_recovery():
-    from catbot_supervisor.core import FreshnessLatch
-
     latch = FreshnessLatch(window=1.0)
     assert not latch.due("Orin heartbeat lost", 100.0)
     latch.clear_link()
@@ -516,15 +507,11 @@ def test_gate_link_recovery_disarms_latch_without_fresh_action():
 
 
 def test_freshness_latch_window_must_be_positive():
-    from catbot_supervisor.core import FreshnessLatch
-
     with pytest.raises(ValueError):
         FreshnessLatch(window=0)
 
 
 def test_delayed_queue_never_refreshes_action_watchdog():
-    from catbot_supervisor.core import ActionGate, Mode
-
     gate = ActionGate()
     gate.mode = Mode.RUNNING
     gate.session = "session"

@@ -4,6 +4,7 @@ import copy
 import json
 
 import pytest
+from catbot_description.profile import validate_mapping
 
 from catbot_description import (
     ACTION_NAMES,
@@ -318,8 +319,6 @@ def test_model_references_resolve_without_defaults(design):
     ],
 )
 def test_profile_and_legacy_mapping_reject_same_invalid_joint(design, change):
-    from catbot_description.profile import validate_mapping
-
     design["joints"][ACTION_NAMES[0]].update(change)
     with pytest.raises(ValueError):
         load_profile(design)

@@ -2,6 +2,8 @@
 
 import json
 
+from catbot_description import ACTION_NAMES
+
 
 def mapping_values():
     return {
@@ -21,8 +23,6 @@ def write_mapping(root):
 
 def profile_values(mapping=None):
     """Explicit robot design for integration tests, independent of packaged data."""
-    from catbot_description import ACTION_NAMES
-
     mapping = mapping or mapping_values()
     return {
         "schema_version": 1,
