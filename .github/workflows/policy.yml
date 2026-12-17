@@ -17,6 +17,8 @@ jobs:
         run: uv run --locked --group dev ruff check .
       - name: Ruff format check
         run: uv run --locked --group dev ruff format --check .
+      - name: Inline-suppression ban
+        run: uv run --locked --group dev python scripts/check_suppressions.py
   unit:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
