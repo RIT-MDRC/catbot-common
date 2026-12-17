@@ -40,10 +40,6 @@ import-not-found = "ignore"
 [tool.importlinter]
 root_packages = ["catbot_description", "catbot_supervisor"]
 include_external_packages = true
-# catbot_interfaces has no Python package (ROS msg/srv only), so it
-# cannot be a root package; the contracts below cover the two Python
-# packages common ships. The forbidden list is the plan's: machine
-# packages, ROS, torch, and hardware libraries.
 
 [[tool.importlinter.contracts]]
 name = "Common packages must not import machine, ROS, torch, or hardware modules"
@@ -62,9 +58,6 @@ forbidden_modules = [
     "gpiozero",
     "RPi",
     "smbus2",
-    # adafruit_* cannot be expressed here: import-linter wildcards
-    # replace a whole module segment only ("adafruit_*" is a config
-    # error, verified). CI greps for adafruit_ imports instead.
 ]
 
 [[tool.importlinter.contracts]]
