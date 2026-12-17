@@ -5,11 +5,6 @@ preview = true
 
 [lint]
 select = ["I", "UP", "RUF", "B", "BLE", "S", "TRY", "DTZ", "LOG", "G", "E", "W", "F", "SIM", "RET", "PIE", "C4", "ISC", "ICN", "PERF", "FURB", "A", "N", "PLC", "PLW", "SLF", "ERA", "TD", "FIX001", "FIX003", "FIX004", "T20", "PTH", "TC", "RSE", "PT", "PLR2004", "PLR1702", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
-# RUF100 per plan (TRY003/TRY004 enabled in family 2). The rest are preview-only rules from
-# other families: preview=true exists solely to enable PLR1702, and
-# without these ignores it would silently adopt unreviewed preview
-# rules (measured +33 diagnostics on the pre-PLR select). Adopting any
-# of them is a separate, deliberate PR.
 ignore = [
     "RUF100",
     "RUF201",
@@ -27,17 +22,11 @@ ignore = [
 "**/test/**" = ["S101", "T20", "ANN", "D", "PLR", "SLF"]
 "**/launch_helpers.py" = ["PLC0415"]
 "src/catbot_supervisor/catbot_supervisor/jobs.py" = ["S603"]
-# ActionGate.heartbeat/action signatures are cross-repo public API
-# consumed by both machine repos; shrinking their argument lists is a
-# coordinated API change with pin bumps, not a lint fix.
 "src/catbot_supervisor/catbot_supervisor/core.py" = ["PLR0913", "PLR0917"]
-# ManualControl.accept is keyword-only cross-repo public API; same
-# coordinated-change reasoning as core.py above.
 "src/catbot_supervisor/catbot_supervisor/manual.py" = ["PLR0913"]
 
 [lint.pylint]
 max-nested-blocks = 4
 
-# Formatter stays on stable style; preview is for PLR1702 only.
 [format]
 preview = false

@@ -279,8 +279,6 @@ class ActionGate:
             return False
         if not self.check(now, require_action=False):
             return False
-        # Validation order is load-bearing: each elif preserves the
-        # original sequential-return order and its side effects.
         age = wall_now - stamp
         if session != self.session:
             rejection = "action session mismatch"
