@@ -60,7 +60,8 @@ def design():
 
 
 @pytest.mark.parametrize(
-    "ratio,low,high,offset", [(12, -20, 55, -6), (90, -70, 35, 19), (36.5, -5, 80, 0)]
+    ("ratio", "low", "high", "offset"),
+    [(12, -20, 55, -6), (90, -70, 35, 19), (36.5, -5, 80, 0)],
 )
 def test_configuration_projects_to_mapping_and_foundation(
     design, ratio, low, high, offset
@@ -117,12 +118,16 @@ def test_calibration_resolves_once_and_survives_transport(design, tmp_path):
 )
 def test_invalid_structure_rejected(design, change):
     design.update(change)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"Invalid profile fields|Profile name is required"
+        "|Invalid joints fields|Transmissions are required",
+    ):
         load_profile(design)
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [
         ("model_sign", 0),
         ("model_sign", True),
@@ -134,7 +139,12 @@ def test_invalid_structure_rejected(design, change):
 )
 def test_invalid_joint_rejected(design, field, value):
     design["joints"][ACTION_NAMES[0]][field] = value
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"Mapping signs must be|Joint mapping must be finite"
+        "|Mapping minimum must be below maximum"
+        "|limits_deg must contain 2 numbers|Unknown transmission",
+    ):
         load_profile(design)
 
 
@@ -152,7 +162,11 @@ def test_duplicate_names_axes_and_unknown_calibration_rejected(design):
         {"sensors": {"typo": [0, 0, 0]}},
         {"transmissions": {}},
     ):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Invalid joint calibration|Unknown calibration field"
+            "|Calibration may contain only",
+        ):
             load_profile(design, overlay)
 
 
@@ -195,7 +209,7 @@ def test_selected_profile_is_valid_without_freezing_calibration(
     )
 
 
-@pytest.mark.parametrize("upper,lower", [(0.343, 0.265), (0.25, 0.30), (0.4, 0.2)])
+@pytest.mark.parametrize(("upper", "lower"), [(0.343, 0.265), (0.25, 0.30), (0.4, 0.2)])
 def test_geometry_is_versioned_and_survives_transport(design, upper, lower):
     design.update(
         schema_version=2, geometry={"upper_length_m": upper, "lower_length_m": lower}
@@ -212,7 +226,7 @@ def test_invalid_geometry_is_rejected(design, value):
     design.update(
         schema_version=2, geometry={"upper_length_m": value, "lower_length_m": 0.2}
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="upper_length_m must be"):
         load_profile(design)
 
 
@@ -238,7 +252,9 @@ def test_reachable_but_noninvertible_linkage_range_is_rejected(design):
 )
 def test_invalid_sensor_rotation_fails_before_transport(design, quaternion):
     design["sensors"]["body_from_camera_wxyz"] = quaternion
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"Sensor quaternion|body_from_camera_wxyz must"
+    ):
         load_profile(design)
 
 
@@ -246,7 +262,8 @@ def test_legacy_mapping_is_explicit_and_cannot_compete_with_profile(tmp_path, de
     path = tmp_path / "mapping.json"
     path.write_text(json.dumps(to_mapping(load_profile(design))))
     mapping, profile = resolve_mapping(str(path))
-    assert profile is None and mapping["offsets_degrees"] == [7] * 12
+    assert profile is None
+    assert mapping["offsets_degrees"] == [7] * 12
     with pytest.raises(ValueError, match="cannot override"):
         resolve_mapping(str(path), "default")
     with pytest.raises(ValueError, match="not both"):
@@ -320,7 +337,12 @@ def test_model_references_resolve_without_defaults(design):
 )
 def test_profile_and_legacy_mapping_reject_same_invalid_joint(design, change):
     design["joints"][ACTION_NAMES[0]].update(change)
-    with pytest.raises(ValueError):
+    pattern = (
+        "Joint mapping must be finite|Mapping signs must be"
+        "|Mapping minimum must be below maximum"
+        "|Mapping must contain 12 unique"
+    )
+    with pytest.raises(ValueError, match=pattern):
         load_profile(design)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=pattern):
         validate_mapping(to_mapping(design))
