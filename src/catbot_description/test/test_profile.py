@@ -155,6 +155,14 @@ def test_duplicate_names_axes_and_unknown_calibration_rejected(design):
             load_profile(design, overlay)
 
 
+def test_non_object_calibration_raises_type_error(design):
+    # Hiro's call during lint review 2026-12-17: wrong-type calibration
+    # is a TypeError (TRY004), and load_profile must not rewrap it as
+    # ValueError("Malformed hardware profile").
+    with pytest.raises(TypeError, match="Calibration must be an object"):
+        load_profile(design, {"sensors": []})
+
+
 def test_linkage_validation_checks_interior_of_range(design):
     rotary = design["transmissions"]["rotary"]
     rotary.pop("motor_turns_per_actuator_turn")
