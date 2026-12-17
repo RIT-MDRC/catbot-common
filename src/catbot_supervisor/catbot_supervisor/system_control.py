@@ -17,6 +17,7 @@ status message no older than the Pi lease timeout.
 """
 
 import subprocess
+from collections.abc import Callable
 
 SERVICE_UNIT = "catbot-orin.service"
 # Fixed, not a parameter: the installed sudoers rule matches this argv.
@@ -46,7 +47,7 @@ _COMMANDS = {
 }
 
 
-def system_action_command(action):
+def system_action_command(action: str) -> list[str]:
     try:
         return list(_COMMANDS[action])
     except KeyError:
@@ -54,7 +55,13 @@ def system_action_command(action):
         raise ValueError(msg) from None
 
 
-def system_action_refusal(mode, reason, script, status_age, lease_timeout):
+def system_action_refusal(
+    mode: str,
+    reason: str,
+    script: str,
+    status_age: float | None,
+    lease_timeout: float,
+) -> str:
     """Return '' when a system action may proceed, else why it is refused."""
     if status_age is None or not 0 <= status_age <= lease_timeout:
         return (
@@ -79,7 +86,10 @@ def system_action_refusal(mode, reason, script, status_age, lease_timeout):
     )
 
 
-def schedule_system_action(action, runner=subprocess.run):
+def schedule_system_action(
+    action: str,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> str:
     """Schedule *action* via its detached systemd transient unit.
 
     Returns the transient unit's stdout detail. Raises ValueError when the

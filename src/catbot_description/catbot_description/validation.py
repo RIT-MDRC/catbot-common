@@ -5,9 +5,15 @@ protocol, supervisor configuration) so the copies cannot drift.
 """
 
 import math
+from collections.abc import Mapping
+
+# Unvalidated JSON-shaped data: profile/protocol documents before the
+# validators in this package have checked them. Never bare Any.
+JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
+JsonObject = dict[str, JsonValue]
 
 
-def finite_number(value, name, *, positive=False):
+def finite_number(value: object, name: str, *, positive: bool = False) -> float:
     if type(value) not in (int, float) or not math.isfinite(value):
         msg = f"{name} must be finite numeric data"
         raise ValueError(msg)
@@ -17,7 +23,9 @@ def finite_number(value, name, *, positive=False):
     return value
 
 
-def finite_values(values, size, name, *, allow_bool=False):
+def finite_values(
+    values: object, size: int, name: str, *, allow_bool: bool = False
+) -> list[float]:
     if not isinstance(values, (list, tuple)) or len(values) != size:
         msg = f"{name} must contain {size} values"
         raise ValueError(msg)
@@ -32,7 +40,7 @@ def finite_values(values, size, name, *, allow_bool=False):
     return list(values)
 
 
-def validate_positive(values):
+def validate_positive(values: Mapping[str, object]) -> None:
     for name, value in values.items():
         if (
             isinstance(value, bool)

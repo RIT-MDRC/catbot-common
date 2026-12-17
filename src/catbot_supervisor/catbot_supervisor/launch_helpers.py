@@ -6,8 +6,17 @@ Launch imports stay inside the functions so the shared core
 remains importable without ROS (unit tests, tooling).
 """
 
+from collections.abc import Collection, Mapping
+from typing import TYPE_CHECKING
 
-def declare_defaults(defaults, exclude=()):
+if TYPE_CHECKING:
+    from launch.actions import DeclareLaunchArgument
+    from launch_ros.parameter_descriptions import ParameterValue
+
+
+def declare_defaults(
+    defaults: Mapping[str, object], exclude: Collection[str] = ()
+) -> "list[DeclareLaunchArgument]":
     """DeclareLaunchArgument for each default, bool as true/false."""
     from launch.actions import DeclareLaunchArgument
 
@@ -21,7 +30,9 @@ def declare_defaults(defaults, exclude=()):
     ]
 
 
-def parameters_from(defaults, exclude=()):
+def parameters_from(
+    defaults: Mapping[str, object], exclude: Collection[str] = ()
+) -> "dict[str, ParameterValue]":
     """Node parameters dict reading each default back as its own type."""
     from launch.substitutions import LaunchConfiguration
     from launch_ros.parameter_descriptions import ParameterValue

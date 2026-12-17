@@ -1,6 +1,7 @@
 """Deterministic Pi decisions. All deadlines use the Pi monotonic clock."""
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 
@@ -44,17 +45,17 @@ class Limits:
     max_jitter: float = 0.05
     future_tolerance: float = 0.05
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if any(not math.isfinite(v) or v <= 0 for v in vars(self).values()):
             msg = "Link limits must be positive and finite"
             raise ValueError(msg)
 
 
-def status_sequence(value):
+def status_sequence(value: object) -> int:
     return status_uint64(value)
 
 
-def status_uint32(value):
+def status_uint32(value: object) -> int:
     try:
         integer = int(value)
         if integer < 0:
@@ -64,7 +65,7 @@ def status_uint32(value):
         return 0
 
 
-def status_uint64(value):
+def status_uint64(value: object) -> int:
     try:
         integer = int(value)
         if integer < 0:
@@ -74,7 +75,7 @@ def status_uint64(value):
         return 0
 
 
-def status_float(value):
+def status_float(value: object) -> float:
     try:
         number = float(value)
         return number if math.isfinite(number) else 0.0
@@ -82,18 +83,23 @@ def status_float(value):
         return 0.0
 
 
-def status_string(value):
+def status_string(value: object) -> str:
     return "" if value is None else str(value)
 
 
-def status_bool(value):
+def status_bool(value: object) -> bool:
     if isinstance(value, bool):
         return value
     return bool(value)
 
 
 class ActionGate:
-    def __init__(self, limits=None, blend_steps=0, freshness_window=1.0):
+    def __init__(
+        self,
+        limits: Limits | None = None,
+        blend_steps: int = 0,
+        freshness_window: float = 1.0,
+    ) -> None:
         if (
             isinstance(blend_steps, bool)
             or not isinstance(blend_steps, int)
@@ -127,10 +133,10 @@ class ActionGate:
         self.heartbeat_seen = False
         self.probe_seen = False
 
-    def _in_boot_grace(self, now):
+    def _in_boot_grace(self, now: float) -> bool:
         return self.boot_at is not None and now - self.boot_at <= BOOT_GRACE_SECONDS
 
-    def _never_seen_waits(self, now):
+    def _never_seen_waits(self, now: float) -> bool:
         """Whether a never-seen peer stream is still "waiting", not lost.
 
         BOOT/IDLE wait indefinitely (see BOOT_GRACE_SECONDS); other
@@ -138,7 +144,7 @@ class ActionGate:
         """
         return self.mode in (Mode.BOOT, Mode.IDLE) or self._in_boot_grace(now)
 
-    def _wait(self, reason):
+    def _wait(self, reason: str) -> bool:
         """Block without declaring a loss: the peer has not been seen yet.
 
         Mirrors trip()'s reason bookkeeping, but a wait never degrades
@@ -150,7 +156,7 @@ class ActionGate:
             self.reason = reason
         return False
 
-    def probe(self, now):
+    def probe(self, now: float) -> int:
         if self.boot_at is None:
             self.boot_at = now
         self.probe_sequence += 1
@@ -160,7 +166,7 @@ class ActionGate:
         self.probes[self.probe_sequence] = now
         return self.probe_sequence
 
-    def trip(self, reason, now=None):
+    def trip(self, reason: str, now: float | None = None) -> bool:
         self.last_rejection = reason
         self.blend_origin = None
         if self.mode not in (Mode.EMERGENCY, Mode.SHUTDOWN, Mode.HOLDING):
@@ -175,7 +181,15 @@ class ActionGate:
             self.mode = Mode.DEGRADED
         return False
 
-    def heartbeat(self, session, sequence, degraded, probe_id, now, reason=""):
+    def heartbeat(
+        self,
+        session: str,
+        sequence: int,
+        degraded: bool,
+        probe_id: int,
+        now: float,
+        reason: str = "",
+    ) -> bool:
         if self.boot_at is None:
             self.boot_at = now
         if not session or sequence <= 0:
@@ -206,7 +220,7 @@ class ActionGate:
             self.rtt, self.probe_at = sample, now
         return self.check(now, require_action=False)
 
-    def _check_heartbeat(self, now):
+    def _check_heartbeat(self, now: float) -> bool:
         if self.heartbeat_at is None:
             if not self.heartbeat_seen and self._never_seen_waits(now):
                 return self._wait("waiting for first Orin heartbeat")
@@ -223,7 +237,7 @@ class ActionGate:
             )
         return True
 
-    def _check_probe(self, now):
+    def _check_probe(self, now: float) -> bool:
         if (
             self.probe_at is None
             or not 0 <= now - self.probe_at <= self.limits.heartbeat_age
@@ -245,7 +259,7 @@ class ActionGate:
             return self.trip("Orin RTT or jitter exceeds limit", now)
         return True
 
-    def check(self, now, require_action=True):
+    def check(self, now: float, require_action: bool = True) -> bool:
         if self.boot_at is None:
             self.boot_at = now
         if not self._check_heartbeat(now):
@@ -274,7 +288,16 @@ class ActionGate:
                 self.reason = "healthy"
         return True
 
-    def action(self, session, sequence, stamp, wall_now, now, names, positions):
+    def action(
+        self,
+        session: str,
+        sequence: int,
+        stamp: float,
+        wall_now: float,
+        now: float,
+        names: Sequence[str],
+        positions: Sequence[float],
+    ) -> bool:
         if self.mode in (Mode.EMERGENCY, Mode.SHUTDOWN, Mode.DEGRADED):
             return False
         if not self.check(now, require_action=False):
@@ -319,7 +342,7 @@ class ActionGate:
         self.reason = "healthy"
         return self.mode == Mode.RUNNING
 
-    def start(self, now):
+    def start(self, now: float) -> None:
         if self.mode not in (Mode.READY, Mode.HOLDING):
             msg = "Robot must be ready or holding before running"
             raise ValueError(msg)
@@ -335,7 +358,7 @@ class ActionGate:
         self.blend_origin = None
         self.blend_step = 0
 
-    def begin_blend(self, origin):
+    def begin_blend(self, origin: Mapping[str, float]) -> None:
         """Capture the measured pose the next forwarded actions ramp from."""
         if not origin or any(
             not isinstance(value, (int, float))
@@ -348,7 +371,9 @@ class ActionGate:
         self.blend_origin = dict(origin)
         self.blend_step = 0
 
-    def blend_positions(self, names, positions):
+    def blend_positions(
+        self, names: Sequence[str], positions: list[float]
+    ) -> list[float]:
         """Cosine-ramp an accepted action from the captured origin.
 
         Mirrors PolicyRuntime's startup blend: the k-th forwarded action
@@ -371,11 +396,11 @@ class ActionGate:
             self.blend_origin = None
         return blended
 
-    def emergency(self, reason):
+    def emergency(self, reason: str) -> None:
         self.blend_origin = None
         self.mode, self.reason = Mode.EMERGENCY, reason
 
-    def recover(self):
+    def recover(self) -> None:
         if self.mode != Mode.EMERGENCY:
             msg = "Recovery requires emergency mode"
             raise ValueError(msg)
@@ -409,7 +434,7 @@ _FRESHNESS_DEGRADED_DETAILS = (
 _SCRIPT_LINK_PREFIX = "Link or Foundation lost during script: "
 
 
-def is_freshness_reason(reason):
+def is_freshness_reason(reason: str) -> bool:
     """Whether a gate failure reason belongs to the freshness class."""
     if reason.startswith(_SCRIPT_LINK_PREFIX):
         reason = reason.removeprefix(_SCRIPT_LINK_PREFIX)
@@ -421,7 +446,7 @@ def is_freshness_reason(reason):
     return False
 
 
-def is_link_freshness_reason(reason):
+def is_link_freshness_reason(reason: str) -> bool:
     """Freshness reasons owned by the heartbeat/probe link itself.
 
     Everything in the freshness class except the action stream: when
@@ -444,7 +469,7 @@ class FreshnessLatch:
     faults never pass through here: callers latch those immediately.
     """
 
-    def __init__(self, window=1.0):
+    def __init__(self, window: float = 1.0) -> None:
         if not math.isfinite(window) or window <= 0:
             msg = "Freshness latch window must be positive and finite"
             raise ValueError(msg)
@@ -452,7 +477,7 @@ class FreshnessLatch:
         self.tripped_at = None
         self.tripped_reason = None
 
-    def due(self, reason, now):
+    def due(self, reason: str, now: float) -> bool:
         """Whether this failure should latch an emergency now.
 
         Freshness-class failures latch only once the failure has
@@ -469,11 +494,11 @@ class FreshnessLatch:
         self.tripped_reason = reason
         return now - self.tripped_at >= self.window
 
-    def clear(self):
+    def clear(self) -> None:
         self.tripped_at = None
         self.tripped_reason = None
 
-    def clear_link(self):
+    def clear_link(self) -> None:
         """Clear persistence armed by a link-class trip on link recovery."""
         if self.tripped_reason is not None and is_link_freshness_reason(
             self.tripped_reason
