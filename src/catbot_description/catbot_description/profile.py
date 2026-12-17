@@ -458,8 +458,6 @@ def _validate_linkage(link: JsonObject) -> None:
 
 
 def _reachable(link: JsonObject, low: float, high: float) -> None:
-    # _validate_linkage has already checked these are finite numbers;
-    # re-reading through _number narrows them for the arithmetic below.
     l1 = _number(link["L1"], "L1", positive=True)
     l2 = _number(link["L2"], "L2", positive=True)
     b = _number(link["B"], "B")

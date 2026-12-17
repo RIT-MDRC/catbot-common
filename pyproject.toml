@@ -31,8 +31,6 @@ include = [
     "conftest.py",
 ]
 
-# ROS launch imports resolve only inside a ROS workspace; the shared
-# core must stay importable (and checkable) without ROS.
 [[tool.ty.overrides]]
 include = ["src/catbot_supervisor/catbot_supervisor/launch_helpers.py"]
 

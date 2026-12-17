@@ -8,12 +8,6 @@ import math
 from collections.abc import Mapping
 from typing import cast
 
-# Unvalidated JSON-shaped data: profile/protocol documents before the
-# validators in this package have checked them. Values stay object
-# until a validator narrows them. Never bare Any. (A recursive
-# JsonValue union was tried in the ANN family; it multiplied every
-# nested access into five ty diagnostics, 577 baseline entries
-# against 78 for this alias, for no extra safety pre-validation.)
 JsonObject = dict[str, object]
 
 
