@@ -100,8 +100,12 @@ def _merge(base: JsonObject, overlay: JsonObject) -> None:
         if key not in base:
             msg = f"Unknown calibration field: {key}"
             raise ValueError(msg)
-        if isinstance(base[key], dict):
-            _merge(base[key], value)
+        base_value = base[key]
+        if isinstance(base_value, dict):
+            if not isinstance(value, dict):
+                msg = "Calibration must be an object"
+                raise TypeError(msg)
+            _merge(base_value, value)
         else:
             base[key] = copy.deepcopy(value)
 
@@ -440,20 +444,23 @@ def _validate_linkage(link: JsonObject) -> None:
     )
     for name in ("L1", "L2", "A", "B"):
         _number(link[name], name, positive=name in ("L1", "L2"))
-    if link["B"] < 0:
+    if _number(link["B"], "B") < 0:
         msg = "Linkage B must be nonnegative"
         raise ValueError(msg)
     pitch = link["ballscrew_travel_per_motor_turn"]
     _quantity(pitch, "millimeters", "ballscrew_travel_per_motor_turn")
     offset = link["x_offset"]
     _keys(offset, {"value", "unit"}, "x_offset")
-    if offset["unit"] != "centimeters":
+    if not isinstance(offset, dict) or offset["unit"] != "centimeters":
         msg = "x_offset requires centimeters"
         raise ValueError(msg)
     _number(offset["value"], "x_offset")
 
 
 def _reachable(link: JsonObject, low: float, high: float) -> None:
+    l1 = _number(link["L1"], "L1", positive=True)
+    l2 = _number(link["L2"], "L2", positive=True)
+    b = _number(link["B"], "B")
     # Check extrema across the whole interval, including interior multiples of pi.
     angles = [math.radians(low), math.radians(high)]
     if high - low >= FULL_TURN_DEGREES:
@@ -465,36 +472,30 @@ def _reachable(link: JsonObject, low: float, high: float) -> None:
                 math.ceil(angles[0] / math.pi), math.floor(angles[1] / math.pi) + 1
             )
         ]
-    if any(abs(link["B"] - link["L1"] * math.cos(a)) >= link["L2"] for a in angles):
+    if any(abs(b - l1 * math.cos(a)) >= l2 for a in angles):
         msg = "Unreachable or singular linkage within joint limits"
         raise ValueError(msg)
     # The inverse used for measured feedback selects one assembly branch.
     for degrees in (low, high):
         angle = math.radians(degrees)
-        vertical = link["B"] - link["L1"] * math.cos(angle)
-        root = math.sqrt(link["L2"] ** 2 - vertical**2)
-        slope = (
-            -link["L1"] * math.cos(angle)
-            - vertical * link["L1"] * math.sin(angle) / root
-        )
-        if abs(slope) < 1e-9 * max(1, link["L1"]):
+        vertical = b - l1 * math.cos(angle)
+        root = math.sqrt(l2**2 - vertical**2)
+        slope = -l1 * math.cos(angle) - vertical * l1 * math.sin(angle) / root
+        if abs(slope) < 1e-9 * max(1, l1):
             msg = "Singular knee linkage at joint limit"
             raise ValueError(msg)
-        horizontal = -link["L1"] * math.sin(angle) + root
-        distance = math.hypot(horizontal, link["B"])
+        horizontal = -l1 * math.sin(angle) + root
+        distance = math.hypot(horizontal, b)
         if not distance or not math.isfinite(distance):
             msg = "Invalid knee linkage assembly"
             raise ValueError(msg)
-        cosine = (link["L1"] ** 2 + distance**2 - link["L2"] ** 2) / (
-            2 * link["L1"] * distance
-        )
+        cosine = (l1**2 + distance**2 - l2**2) / (2 * l1 * distance)
         if not math.isfinite(cosine) or abs(cosine) > 1 + 1e-10:
             msg = "Unreachable knee linkage assembly"
             raise ValueError(msg)
         recovered = (
             math.degrees(
-                math.atan2(link["B"], horizontal)
-                + math.acos(max(-1.0, min(1.0, cosine)))
+                math.atan2(b, horizontal) + math.acos(max(-1.0, min(1.0, cosine)))
             )
             - 90
         )

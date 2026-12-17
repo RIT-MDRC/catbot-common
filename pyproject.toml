@@ -15,3 +15,24 @@ dev = [
 
 [tool.uv]
 package = false
+
+[tool.ty]
+baseline = "ty-baseline.json"
+
+[tool.ty.environment]
+root = ["src/catbot_description", "src/catbot_supervisor", "src/catbot_interfaces"]
+python-version = "3.10"
+
+[tool.ty.src]
+include = [
+    "src/catbot_description/catbot_description",
+    "src/catbot_supervisor/catbot_supervisor",
+    "scripts",
+    "conftest.py",
+]
+
+[[tool.ty.overrides]]
+include = ["src/catbot_supervisor/catbot_supervisor/launch_helpers.py"]
+
+[tool.ty.overrides.rules]
+import-not-found = "ignore"
