@@ -10,11 +10,5 @@ ignore = ["RUF100"]
 "tests/**" = ["S101", "T20", "ANN", "D", "PLR", "SLF"]
 "**/test_*.py" = ["S101", "T20", "ANN", "D", "PLR", "SLF"]
 "**/test/**" = ["S101", "T20", "ANN", "D", "PLR", "SLF"]
-# launch_helpers imports launch/launch_ros lazily inside functions so
-# the shared core stays importable without ROS (3 PLC0415 sites, audited
-# 2026-12-17; E402 had zero violations and the **/launch/** entry matched
-# no files in common, so both were removed).
 "**/launch_helpers.py" = ["PLC0415"]
-# Jobs spawns only allowlisted, validated argv lists (no shell); S603
-# cannot see the __init__ validation, so it is exempted for this file.
 "src/catbot_supervisor/catbot_supervisor/jobs.py" = ["S603"]
