@@ -50,7 +50,8 @@ def system_action_command(action):
     try:
         return list(_COMMANDS[action])
     except KeyError:
-        raise ValueError(f"Unknown system action: {action!r}") from None
+        msg = f"Unknown system action: {action!r}"
+        raise ValueError(msg) from None
 
 
 def system_action_refusal(mode, reason, script, status_age, lease_timeout):
@@ -89,10 +90,10 @@ def schedule_system_action(action, runner=subprocess.run):
     try:
         result = runner(command, capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError) as error:
-        raise ValueError(f"Could not schedule {action}: {error}") from error
+        msg = f"Could not schedule {action}: {error}"
+        raise ValueError(msg) from error
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip()
-        raise ValueError(
-            f"Could not schedule {action}: {detail or 'systemd-run failed'}"
-        )
+        msg = f"Could not schedule {action}: {detail or 'systemd-run failed'}"
+        raise ValueError(msg)
     return (result.stdout or "").strip()

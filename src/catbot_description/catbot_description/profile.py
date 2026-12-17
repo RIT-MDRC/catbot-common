@@ -40,7 +40,8 @@ def validate_actuator_names(names):
         or any(not isinstance(name, str) or not name.strip() for name in names)
         or len(set(names)) != len(ACTION_NAMES)
     ):
-        raise ValueError("Mapping must contain 12 unique actuator names")
+        msg = "Mapping must contain 12 unique actuator names"
+        raise ValueError(msg)
 
 
 def validate_joint_mapping(sign, offset, low, high):
@@ -48,9 +49,11 @@ def validate_joint_mapping(sign, offset, low, high):
     for value in (sign, offset, low, high):
         _number(value, "Joint mapping")
     if sign not in (-1, 1):
-        raise ValueError("Mapping signs must be +1 or -1")
+        msg = "Mapping signs must be +1 or -1"
+        raise ValueError(msg)
     if low >= high:
-        raise ValueError("Mapping minimum must be below maximum")
+        msg = "Mapping minimum must be below maximum"
+        raise ValueError(msg)
 
 
 def validate_mapping(data):
@@ -60,7 +63,8 @@ def validate_mapping(data):
     for key in ("signs", "offsets_degrees", "minimum_degrees", "maximum_degrees"):
         values = data[key]
         if not isinstance(values, (list, tuple)) or len(values) != len(ACTION_NAMES):
-            raise ValueError(f"{key} must contain 12 values")
+            msg = f"{key} must contain 12 values"
+            raise ValueError(msg)
         columns.append(values)
     for values in zip(*columns, strict=True):
         validate_joint_mapping(*values)
@@ -68,22 +72,26 @@ def validate_mapping(data):
 
 def _keys(value, expected, name):
     if not isinstance(value, dict) or value.keys() != set(expected):
-        raise ValueError(f"Invalid {name} fields; expected {sorted(expected)}")
+        msg = f"Invalid {name} fields; expected {sorted(expected)}"
+        raise ValueError(msg)
 
 
 def _vector(value, size, name):
     if not isinstance(value, list) or len(value) != size:
-        raise ValueError(f"{name} must contain {size} numbers")
+        msg = f"{name} must contain {size} numbers"
+        raise ValueError(msg)
     return [_number(v, name) for v in value]
 
 
 def _merge(base, overlay):
     """Calibration may change known fields only; arrays replace atomically."""
     if not isinstance(overlay, dict):
-        raise TypeError("Calibration must be an object")
+        msg = "Calibration must be an object"
+        raise TypeError(msg)
     for key, value in overlay.items():
         if key not in base:
-            raise ValueError(f"Unknown calibration field: {key}")
+            msg = f"Unknown calibration field: {key}"
+            raise ValueError(msg)
         if isinstance(base[key], dict):
             _merge(base[key], value)
         else:
@@ -103,7 +111,8 @@ def load_profile(source=None, calibration=None):
     try:
         return _load_profile(source, calibration)
     except (KeyError, AttributeError, OverflowError) as error:
-        raise ValueError("Malformed hardware profile") from error
+        msg = "Malformed hardware profile"
+        raise ValueError(msg) from error
 
 
 def _load_profile(source=None, calibration=None):
@@ -113,14 +122,16 @@ def _load_profile(source=None, calibration=None):
     if calibration:
         overlay = _read(calibration)
         if not isinstance(overlay, dict) or not overlay.keys() <= {"joints", "sensors"}:
-            raise ValueError("Calibration may contain only joints and sensors")
+            msg = "Calibration may contain only joints and sensors"
+            raise ValueError(msg)
         # Keep wiring, transmissions and physical limits in the robot design.
         for joint, values in overlay.get("joints", {}).items():
             if not isinstance(values, dict) or not values.keys() <= {
                 "model_offset_deg",
                 "screw_zero_offset_cm",
             }:
-                raise ValueError(f"Invalid joint calibration: {joint}")
+                msg = f"Invalid joint calibration: {joint}"
+                raise ValueError(msg)
         _merge(data, overlay)
     _keys(
         data,
@@ -140,25 +151,30 @@ def _load_profile(source=None, calibration=None):
         2,
         3,
     ):
-        raise ValueError("Unsupported hardware profile schema_version")
+        msg = "Unsupported hardware profile schema_version"
+        raise ValueError(msg)
     if data["schema_version"] == 3:
         _finite_model_data(data["model"])
     elif data["schema_version"] == 2:
         _validate_geometry(data["geometry"])
     if "world" in data:
         if "model" not in data:
-            raise ValueError("World settings require a full model profile")
+            msg = "World settings require a full model profile"
+            raise ValueError(msg)
         _validate_world(data["world"])
     if "foundation" in data and (
         not isinstance(data["foundation"], dict)
         or not data["foundation"].keys() <= {"can_bus", "smbus2"}
     ):
-        raise ValueError("Invalid Foundation I/O settings")
+        msg = "Invalid Foundation I/O settings"
+        raise ValueError(msg)
     if not isinstance(data["name"], str) or not data["name"].strip():
-        raise ValueError("Profile name is required")
+        msg = "Profile name is required"
+        raise ValueError(msg)
     _keys(data["joints"], ACTION_NAMES, "joints")
     if not isinstance(data["transmissions"], dict) or not data["transmissions"]:
-        raise ValueError("Transmissions are required")
+        msg = "Transmissions are required"
+        raise ValueError(msg)
     for name, transmission in data["transmissions"].items():
         common = {"inverted", "trajectory_velocity", "trajectory_acceleration"}
         linkage = "ballscrew_linkage" in transmission
@@ -170,23 +186,25 @@ def _load_profile(source=None, calibration=None):
             name,
         )
         if type(transmission["inverted"]) is not bool:
-            raise ValueError("Transmission inverted must be boolean")
+            msg = "Transmission inverted must be boolean"
+            raise ValueError(msg)
         if "model" in transmission:
             if data["schema_version"] != 2:
-                raise ValueError(
-                    "Transmission model settings require a version 2 profile"
-                )
+                msg = "Transmission model settings require a version 2 profile"
+                raise ValueError(msg)
             settings = transmission["model"]
             if not isinstance(settings, dict) or not settings.keys() <= {
                 "joint_stiffness_nm_per_rad",
                 "joint_damping_nms_per_rad",
                 "backlash_deg",
             }:
-                raise ValueError("Invalid transmission model settings")
+                msg = "Invalid transmission model settings"
+                raise ValueError(msg)
             for key, value in settings.items():
                 _number(value, key, positive=key == "joint_stiffness_nm_per_rad")
                 if value < 0:
-                    raise ValueError(f"{key} must be nonnegative")
+                    msg = f"{key} must be nonnegative"
+                    raise ValueError(msg)
         for key, unit in (
             ("trajectory_velocity", "motor_turns_per_second"),
             ("trajectory_acceleration", "motor_turns_per_second_squared"),
@@ -216,18 +234,21 @@ def _load_profile(source=None, calibration=None):
         )
         limits = joint["limits_deg"]
         if not isinstance(limits, list) or len(limits) != 2:
-            raise ValueError("limits_deg must contain 2 numbers")
+            msg = "limits_deg must contain 2 numbers"
+            raise ValueError(msg)
         low, high = limits
         validate_joint_mapping(
             joint["model_sign"], joint["model_offset_deg"], low, high
         )
         if joint["transmission"] not in data["transmissions"]:
-            raise ValueError("Unknown transmission")
+            msg = "Unknown transmission"
+            raise ValueError(msg)
         transmission = data["transmissions"][joint["transmission"]]
         if joint["screw_zero_offset_cm"] is not None:
             _number(joint["screw_zero_offset_cm"], "screw_zero_offset_cm")
             if "ballscrew_linkage" not in transmission:
-                raise ValueError("Screw zero offset requires a ballscrew transmission")
+                msg = "Screw zero offset requires a ballscrew transmission"
+                raise ValueError(msg)
         if "ballscrew_linkage" in transmission:
             _reachable(transmission["ballscrew_linkage"], low, high)
         mc = joint["mc"]
@@ -237,13 +258,16 @@ def _load_profile(source=None, calibration=None):
             "mc",
         )
         if not isinstance(mc["bus"], str) or not mc["bus"]:
-            raise ValueError("MC bus is required")
+            msg = "MC bus is required"
+            raise ValueError(msg)
         for key in ("axisID", "controller_reboot_axis", "control_mode", "input_mode"):
             if type(mc[key]) is not int or mc[key] < 0:
-                raise ValueError(f"Invalid MC {key}")
+                msg = f"Invalid MC {key}"
+                raise ValueError(msg)
         axis = (mc["bus"], mc["axisID"])
         if axis in axes:
-            raise ValueError("Duplicate MC axis on bus")
+            msg = "Duplicate MC axis on bus"
+            raise ValueError(msg)
         axes.add(axis)
     _keys(
         data["sensors"],
@@ -260,18 +284,21 @@ def _load_profile(source=None, calibration=None):
         q = _vector(data["sensors"][name], 4, name)
         norm = math.hypot(*q)
         if not math.isfinite(norm) or norm < 1e-6:
-            raise ValueError("Sensor quaternion must have a finite nonzero norm")
+            msg = "Sensor quaternion must have a finite nonzero norm"
+            raise ValueError(msg)
         if not math.isclose(norm, 1.0, rel_tol=0, abs_tol=1e-12):
             data["sensors"][name] = [v / norm for v in q]
     if type(data["sensors"]["imu_includes_gravity"]) is not bool:
-        raise ValueError("imu_includes_gravity must be boolean")
+        msg = "imu_includes_gravity must be boolean"
+        raise ValueError(msg)
     return data
 
 
 def _finite_model_data(value):
     """The pinned renderer owns the complete model schema; never fill defaults."""
     if not isinstance(value, dict) or not value:
-        raise ValueError("A complete model configuration is required")
+        msg = "A complete model configuration is required"
+        raise ValueError(msg)
     active = set()
 
     def resolve(key):
@@ -283,7 +310,8 @@ def _finite_model_data(value):
                 or item["ref"] not in value
                 or key in active
             ):
-                raise ValueError("Invalid or cyclic model setting reference")
+                msg = "Invalid or cyclic model setting reference"
+                raise ValueError(msg)
             active.add(key)
             value[key] = copy.deepcopy(resolve(item["ref"]))
             active.remove(key)
@@ -293,7 +321,8 @@ def _finite_model_data(value):
         resolve(key)
     for key, item in value.items():
         if not isinstance(key, str):
-            raise TypeError("Model setting names must be strings")
+            msg = "Model setting names must be strings"
+            raise TypeError(msg)
         if type(item) is bool:
             continue
         if isinstance(item, list):
@@ -312,15 +341,18 @@ def _validate_world(world):
         "initial_body_position_m",
     }
     if not isinstance(world, dict) or not world.keys() <= allowed:
-        raise ValueError("Invalid world settings")
+        msg = "Invalid world settings"
+        raise ValueError(msg)
     if "timestep_seconds" in world:
         _number(world["timestep_seconds"], "timestep_seconds", positive=True)
     for key in world.keys() - {"timestep_seconds"}:
         values = _vector(world[key], 3, key)
         if key == "ground_friction" and any(v < 0 for v in values):
-            raise ValueError("Ground friction must be nonnegative")
+            msg = "Ground friction must be nonnegative"
+            raise ValueError(msg)
         if key == "ground_half_size_m" and any(v <= 0 for v in values):
-            raise ValueError("Ground dimensions must be positive")
+            msg = "Ground dimensions must be positive"
+            raise ValueError(msg)
 
 
 def _validate_geometry(geometry):
@@ -338,24 +370,28 @@ def _validate_geometry(geometry):
         or not required <= geometry.keys()
         or not geometry.keys() <= positive | signed | {"torso_size_m"}
     ):
-        raise ValueError("Invalid geometry fields")
+        msg = "Invalid geometry fields"
+        raise ValueError(msg)
     for key in geometry.keys() & (positive | signed):
         geometry[key] = float(_number(geometry[key], key, positive=key in positive))
     if "torso_size_m" in geometry:
         size = _vector(geometry["torso_size_m"], 3, "torso_size_m")
         if any(v <= 0 for v in size):
-            raise ValueError("Torso dimensions must be positive")
+            msg = "Torso dimensions must be positive"
+            raise ValueError(msg)
         geometry["torso_size_m"] = size
     if {"front_hip_x_m", "rear_hip_x_m"} <= geometry.keys() and geometry[
         "front_hip_x_m"
     ] <= geometry["rear_hip_x_m"]:
-        raise ValueError("Front hips must be ahead of rear hips")
+        msg = "Front hips must be ahead of rear hips"
+        raise ValueError(msg)
 
 
 def _quantity(value, unit, name):
     _keys(value, {"value", "unit"}, name)
     if value["unit"] != unit:
-        raise ValueError(f"{name} requires {unit}")
+        msg = f"{name} requires {unit}"
+        raise ValueError(msg)
     _number(value["value"], name, positive=True)
 
 
@@ -368,13 +404,15 @@ def _validate_linkage(link):
     for name in ("L1", "L2", "A", "B"):
         _number(link[name], name, positive=name in ("L1", "L2"))
     if link["B"] < 0:
-        raise ValueError("Linkage B must be nonnegative")
+        msg = "Linkage B must be nonnegative"
+        raise ValueError(msg)
     pitch = link["ballscrew_travel_per_motor_turn"]
     _quantity(pitch, "millimeters", "ballscrew_travel_per_motor_turn")
     offset = link["x_offset"]
     _keys(offset, {"value", "unit"}, "x_offset")
     if offset["unit"] != "centimeters":
-        raise ValueError("x_offset requires centimeters")
+        msg = "x_offset requires centimeters"
+        raise ValueError(msg)
     _number(offset["value"], "x_offset")
 
 
@@ -391,7 +429,8 @@ def _reachable(link, low, high):
             )
         ]
     if any(abs(link["B"] - link["L1"] * math.cos(a)) >= link["L2"] for a in angles):
-        raise ValueError("Unreachable or singular linkage within joint limits")
+        msg = "Unreachable or singular linkage within joint limits"
+        raise ValueError(msg)
     # The inverse used for measured feedback selects one assembly branch.
     for degrees in (low, high):
         angle = math.radians(degrees)
@@ -402,16 +441,19 @@ def _reachable(link, low, high):
             - vertical * link["L1"] * math.sin(angle) / root
         )
         if abs(slope) < 1e-9 * max(1, link["L1"]):
-            raise ValueError("Singular knee linkage at joint limit")
+            msg = "Singular knee linkage at joint limit"
+            raise ValueError(msg)
         horizontal = -link["L1"] * math.sin(angle) + root
         distance = math.hypot(horizontal, link["B"])
         if not distance or not math.isfinite(distance):
-            raise ValueError("Invalid knee linkage assembly")
+            msg = "Invalid knee linkage assembly"
+            raise ValueError(msg)
         cosine = (link["L1"] ** 2 + distance**2 - link["L2"] ** 2) / (
             2 * link["L1"] * distance
         )
         if not math.isfinite(cosine) or abs(cosine) > 1 + 1e-10:
-            raise ValueError("Unreachable knee linkage assembly")
+            msg = "Unreachable knee linkage assembly"
+            raise ValueError(msg)
         recovered = (
             math.degrees(
                 math.atan2(link["B"], horizontal)
@@ -420,7 +462,8 @@ def _reachable(link, low, high):
             - 90
         )
         if not math.isclose(recovered, degrees, rel_tol=0, abs_tol=1e-6):
-            raise ValueError("Joint limits exceed the invertible knee linkage range")
+            msg = "Joint limits exceed the invertible knee linkage range"
+            raise ValueError(msg)
 
 
 def profile_hash(profile):
@@ -445,9 +488,8 @@ def to_mapping(profile):
 def resolve_profile(profile="", calibration="", resolved=""):
     if resolved:
         if profile or calibration:
-            raise ValueError(
-                "Use resolved robot_description or profile/calibration, not both"
-            )
+            msg = "Use resolved robot_description or profile/calibration, not both"
+            raise ValueError(msg)
         return load_profile(json.loads(resolved))
     return load_profile(profile, calibration)
 
@@ -455,7 +497,8 @@ def resolve_profile(profile="", calibration="", resolved=""):
 def resolve_mapping(mapping_file="", profile="", calibration="", resolved=""):
     if mapping_file:
         if profile or calibration or resolved:
-            raise ValueError("Legacy mapping_file cannot override a robot profile")
+            msg = "Legacy mapping_file cannot override a robot profile"
+            raise ValueError(msg)
         return _read(mapping_file), None
     description = resolve_profile(profile, calibration, resolved)
     return to_mapping(description), description
@@ -465,19 +508,20 @@ def foundation_config(config, profile):
     """Project profile data into registered Foundation parsers, preserving order."""
     result = copy.deepcopy(profile.get("foundation", {}))
     if (config.keys() - {"robot_profile"}) & result.keys():
-        raise ValueError("Foundation I/O must be defined once in the selected profile")
+        msg = "Foundation I/O must be defined once in the selected profile"
+        raise ValueError(msg)
     result.update(copy.deepcopy(config))
     result.pop("robot_profile", None)
     for key in ("actuator_motion_profile", "odrive_motor", "actuator"):
         if key in result:
-            raise ValueError(
-                f"Hardware {key} must be defined in the robot profile only"
-            )
+            msg = f"Hardware {key} must be defined in the robot profile only"
+            raise ValueError(msg)
     profiles, motors, actuators = {}, {}, {}
     for joint in profile["joints"].values():
         name = joint["actuator_name"]
         if joint["mc"]["bus"] not in result.get("can_bus", {}):
-            raise ValueError(f"Unknown CAN bus for {name}")
+            msg = f"Unknown CAN bus for {name}"
+            raise ValueError(msg)
         motion = copy.deepcopy(profile["transmissions"][joint["transmission"]])
         motion.pop("model", None)
         if joint["screw_zero_offset_cm"] is not None:

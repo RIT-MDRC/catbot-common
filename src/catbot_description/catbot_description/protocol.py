@@ -23,7 +23,8 @@ def load_protocol(path):
             or any(type(value) is not int or not 0 <= value <= 255 for value in values)
             or len(values) != len(set(values))
         ):
-            raise ValueError(f"Invalid or duplicate protocol values in {group}")
+            msg = f"Invalid or duplicate protocol values in {group}"
+            raise ValueError(msg)
     bits = data["can_command_bits"]
     heartbeat = data["heartbeat_command"]
     if (
@@ -32,14 +33,16 @@ def load_protocol(path):
         or type(heartbeat) is not int
         or not 0 <= heartbeat < 1 << bits
     ):
-        raise ValueError("Invalid CAN command layout")
+        msg = "Invalid CAN command layout"
+        raise ValueError(msg)
     if "dbc_file" in data:
         dbc = Path(data["dbc_file"]).expanduser()
         data["dbc_file"] = str(
             dbc if dbc.is_absolute() else Path(path).resolve().parent / dbc
         )
         if not Path(data["dbc_file"]).is_file():
-            raise ValueError("Configured CAN DBC does not exist")
+            msg = "Configured CAN DBC does not exist"
+            raise ValueError(msg)
     return data
 
 
