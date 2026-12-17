@@ -13,6 +13,9 @@ import os
 from enum import IntEnum
 from pathlib import Path
 
+PROTOCOL_VALUE_MAX = 255
+CAN_COMMAND_BITS_MAX = 10
+
 
 def load_protocol(path):
     data = json.loads(Path(path).read_text())
@@ -20,7 +23,10 @@ def load_protocol(path):
         values = list(data[group].values())
         if (
             not values
-            or any(type(value) is not int or not 0 <= value <= 255 for value in values)
+            or any(
+                type(value) is not int or not 0 <= value <= PROTOCOL_VALUE_MAX
+                for value in values
+            )
             or len(values) != len(set(values))
         ):
             msg = f"Invalid or duplicate protocol values in {group}"
@@ -29,7 +35,7 @@ def load_protocol(path):
     heartbeat = data["heartbeat_command"]
     if (
         type(bits) is not int
-        or not 1 <= bits <= 10
+        or not 1 <= bits <= CAN_COMMAND_BITS_MAX
         or type(heartbeat) is not int
         or not 0 <= heartbeat < 1 << bits
     ):

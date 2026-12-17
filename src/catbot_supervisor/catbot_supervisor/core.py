@@ -206,9 +206,7 @@ class ActionGate:
             self.rtt, self.probe_at = sample, now
         return self.check(now, require_action=False)
 
-    def check(self, now, require_action=True):
-        if self.boot_at is None:
-            self.boot_at = now
+    def _check_heartbeat(self, now):
         if self.heartbeat_at is None:
             if not self.heartbeat_seen and self._never_seen_waits(now):
                 return self._wait("waiting for first Orin heartbeat")
@@ -223,6 +221,9 @@ class ActionGate:
                 else "Orin reported degraded",
                 now,
             )
+        return True
+
+    def _check_probe(self, now):
         if (
             self.probe_at is None
             or not 0 <= now - self.probe_at <= self.limits.heartbeat_age
@@ -242,6 +243,15 @@ class ActionGate:
             if self.rtt is None and not self.probe_seen and self._never_seen_waits(now):
                 return self._wait("waiting for first Orin probe echo")
             return self.trip("Orin RTT or jitter exceeds limit", now)
+        return True
+
+    def check(self, now, require_action=True):
+        if self.boot_at is None:
+            self.boot_at = now
+        if not self._check_heartbeat(now):
+            return False
+        if not self._check_probe(now):
+            return False
         # Heartbeat, probe echo, RTT and the degraded report have all
         # recovered by this point: a latch armed by a link-class trip
         # (for example during cold-start convergence) must not survive
@@ -269,12 +279,14 @@ class ActionGate:
             return False
         if not self.check(now, require_action=False):
             return False
+        age = wall_now - stamp
         if session != self.session:
-            return self.trip("action session mismatch", now)
-        if sequence <= 0:
-            return self.trip("invalid action sequence", now)
-        # Resynchronize gaps only while booting or idle; always reject replay.
-        if self.action_sequence is not None and (
+            rejection = "action session mismatch"
+        elif sequence <= 0:
+            rejection = "invalid action sequence"
+        elif self.action_sequence is not None and (
+            # Resynchronize gaps only while booting or idle; always
+            # reject replay.
             sequence <= self.action_sequence
             or (
                 self.mode not in (Mode.BOOT, Mode.IDLE)
@@ -283,22 +295,25 @@ class ActionGate:
         ):
             if self.mode == Mode.HOLDING:
                 self.action_at = None
-            return self.trip("action out of sequence", now)
-        age = wall_now - stamp
-        if (
+            rejection = "action out of sequence"
+        elif (
             not math.isfinite(age)
             or not -STAMP_SANITY_SECONDS <= age <= STAMP_SANITY_SECONDS
         ):
-            return self.trip("stale action or unsynchronized ROS clocks", now)
-        if self.action_stamp is not None and stamp < self.action_stamp:
-            return self.trip("action timestamp regressed", now)
-        if (
+            rejection = "stale action or unsynchronized ROS clocks"
+        elif self.action_stamp is not None and stamp < self.action_stamp:
+            rejection = "action timestamp regressed"
+        elif (
             not names
             or len(names) != len(positions)
             or len(set(names)) != len(names)
             or any(not math.isfinite(v) for v in positions)
         ):
-            return self.trip("malformed policy action", now)
+            rejection = "malformed policy action"
+        else:
+            rejection = None
+        if rejection is not None:
+            return self.trip(rejection, now)
         self.action_sequence, self.action_at, self.action_stamp = sequence, now, stamp
         self.freshness_latch.clear()
         self.reason = "healthy"
