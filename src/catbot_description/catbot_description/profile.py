@@ -80,7 +80,7 @@ def _vector(value, size, name):
 def _merge(base, overlay):
     """Calibration may change known fields only; arrays replace atomically."""
     if not isinstance(overlay, dict):
-        raise ValueError("Calibration must be an object")  # noqa: TRY004 - invalid configuration
+        raise ValueError("Calibration must be an object")
     for key, value in overlay.items():
         if key not in base:
             raise ValueError(f"Unknown calibration field: {key}")
@@ -293,7 +293,7 @@ def _finite_model_data(value):
         resolve(key)
     for key, item in value.items():
         if not isinstance(key, str):
-            raise ValueError("Model setting names must be strings")  # noqa: TRY004 - invalid configuration
+            raise ValueError("Model setting names must be strings")
         if type(item) is bool:
             continue
         if isinstance(item, list):

@@ -1,0 +1,17 @@
+[project]
+name = "catbot-common"
+version = "0.0.0"
+description = "Dev tooling pins for catbot-common (not a distributable package)"
+requires-python = ">=3.10,<3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.4",
+    "ty==0.0.99",
+    "import-linter==2.15",
+    "pytest==9.2.0",
+]
+
+[tool.uv]
+package = false
