@@ -57,7 +57,7 @@ def test_missing_health_is_explicit_unknown(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "field,value,reason",
+    ("field", "value", "reason"),
     [
         ("interface_state", "down", "network"),
         ("temperature_c", 66, "temperature"),
@@ -77,12 +77,12 @@ def test_unhealthy_samples_prevent_ready(field, value, reason):
 
 
 def test_interface_path_traversal_is_rejected():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Expected a network interface name"):
         PiHealth(interface="../etc")
 
 
 @pytest.mark.parametrize(
-    "headroom,foundation,errors,expected",
+    ("headroom", "foundation", "errors", "expected"),
     [
         (5.0, 15.0, [], "headroom low"),
         (None, 15.0, [], "headroom unavailable"),
