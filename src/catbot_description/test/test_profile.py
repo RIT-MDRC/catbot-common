@@ -183,7 +183,9 @@ def test_selected_profile_is_valid_without_freezing_calibration(
     assert len(set(mapping["actuator_names"])) == len(ACTION_NAMES)
     assert all(
         low < high
-        for low, high in zip(mapping["minimum_degrees"], mapping["maximum_degrees"])
+        for low, high in zip(
+            mapping["minimum_degrees"], mapping["maximum_degrees"], strict=True
+        )
     )
 
 

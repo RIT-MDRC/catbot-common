@@ -3,10 +3,11 @@ line-length = 88
 extend-exclude = ["external"]
 
 [lint]
-select = ["I", "UP", "RUF"]
+select = ["I", "UP", "RUF", "B", "BLE", "S", "TRY", "DTZ", "LOG", "G"]
 
 [lint.per-file-ignores]
 "tests/**" = ["S101", "T20", "ANN", "D", "PLR", "SLF"]
 "**/test_*.py" = ["S101", "T20", "ANN", "D", "PLR", "SLF"]
 "**/test/**" = ["S101", "T20", "ANN", "D", "PLR", "SLF"]
 "**/launch_helpers.py" = ["PLC0415"]
+"src/catbot_supervisor/catbot_supervisor/jobs.py" = ["S603"]

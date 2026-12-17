@@ -21,14 +21,14 @@ def test_only_registered_jobs_start_and_repeated_start_is_idempotent(monkeypatch
     child.poll.return_value = None
     spawn = Mock(return_value=child)
     monkeypatch.setattr(subprocess, "Popen", spawn)
-    jobs = Jobs({"record": ["recorder", "--output", "/tmp/file"]})
+    jobs = Jobs({"record": ["recorder", "--output", "recordings/file"]})
     with pytest.raises(ValueError):
         jobs.start("unknown")
     jobs.start("record")
     jobs.start("record")
     assert jobs.running("record")
     spawn.assert_called_once_with(
-        ["recorder", "--output", "/tmp/file"],
+        ["recorder", "--output", "recordings/file"],
         start_new_session=True,
         stdin=subprocess.DEVNULL,
     )

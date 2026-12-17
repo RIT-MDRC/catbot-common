@@ -62,7 +62,7 @@ def validate_mapping(data):
         if not isinstance(values, (list, tuple)) or len(values) != len(ACTION_NAMES):
             raise ValueError(f"{key} must contain 12 values")
         columns.append(values)
-    for values in zip(*columns):
+    for values in zip(*columns, strict=True):
         validate_joint_mapping(*values)
 
 
