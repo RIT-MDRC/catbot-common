@@ -31,8 +31,7 @@ class ManualControl:
                 velocity_tolerance,
             )
         ):
-            msg = "manual timeouts must be finite and positive"
-            raise ValueError(msg)
+            raise ValueError("manual timeouts must be finite and positive")
         self.position_tolerance = position_tolerance
         self.velocity_tolerance = velocity_tolerance
         self.drag_timeout = drag_timeout
@@ -44,21 +43,16 @@ class ManualControl:
         self, *, client, sequence, axis, position, minimum, maximum, now, streaming
     ):
         if not client or len(client) > 128 or not axis:
-            msg = "manual client and axis are required"
-            raise ValueError(msg)
+            raise ValueError("manual client and axis are required")
         if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:
-            msg = "invalid manual command sequence"
-            raise ValueError(msg)
+            raise ValueError("invalid manual command sequence")
         if not all(math.isfinite(x) for x in (position, minimum, maximum, now)):
-            msg = "manual values must be finite"
-            raise ValueError(msg)
+            raise ValueError("manual values must be finite")
         if minimum >= maximum or not minimum <= position <= maximum:
-            msg = "manual target outside configured limits"
-            raise ValueError(msg)
+            raise ValueError("manual target outside configured limits")
         key = (client, axis)
         if sequence <= self.sequences.get(key, 0):
-            msg = "manual command out of order"
-            raise ValueError(msg)
+            raise ValueError("manual command out of order")
         self.sequences[key] = sequence
         self.targets[axis] = ManualTarget(position, now, now, streaming)
 

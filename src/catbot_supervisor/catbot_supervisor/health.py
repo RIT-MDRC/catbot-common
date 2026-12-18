@@ -10,8 +10,7 @@ class PiHealth:
         self, interface="eth0", foundation_pid=0, proc=Path("/proc"), sys=Path("/sys")
     ):
         if not interface or Path(interface).name != interface:
-            msg = "Expected a network interface name"
-            raise ValueError(msg)
+            raise ValueError("Expected a network interface name")
         self.interface, self.pid = interface, foundation_pid
         self.proc, self.sys = proc, sys
         self.previous = None
@@ -82,8 +81,7 @@ class PiHealth:
                 ):
                     matches.append(int(entry.name))
             if len(matches) != 1:
-                msg = "Set foundation_pid: expected one Foundation process"
-                raise ValueError(msg)
+                raise ValueError("Set foundation_pid: expected one Foundation process")
             self.pid = matches[0]
         # comm may contain spaces/parentheses; fields after its final ')' start at stat field 3.
         fields = (
@@ -111,8 +109,7 @@ class PiHealth:
             float((self.sys / "class/thermal/thermal_zone0/temp").read_text()) / 1000
         )
         if not math.isfinite(temperature):
-            msg = "non-finite temperature"
-            raise ValueError(msg)
+            raise ValueError("non-finite temperature")
         return temperature
 
 

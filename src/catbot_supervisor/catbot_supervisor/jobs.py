@@ -21,8 +21,7 @@ class Jobs:
                 or not command
                 or any(not isinstance(v, str) or not v or "\0" in v for v in command)
             ):
-                msg = "Jobs require names and nonempty argv lists"
-                raise ValueError(msg)
+                raise ValueError("Jobs require names and nonempty argv lists")
         self.commands = commands
         self.before_start = before_start
         self.children, self.stopping, self.pending = {}, {}, set()
@@ -35,8 +34,7 @@ class Jobs:
 
     def validate_name(self, name):
         if name not in self.commands:
-            msg = "Unknown Orin job"
-            raise ValueError(msg)
+            raise ValueError("Unknown Orin job")
 
     def _spawn(self, name):
         if self.before_start is not None:

@@ -6,8 +6,7 @@ import math
 class HeartbeatRecovery:
     def __init__(self, stable_seconds=1.0):
         if not math.isfinite(stable_seconds) or stable_seconds <= 0:
-            msg = "heartbeat_recovery_seconds must be positive and finite"
-            raise ValueError(msg)
+            raise ValueError("heartbeat_recovery_seconds must be positive and finite")
         self.stable_seconds = stable_seconds
         self.kind = None
         self.healthy_since = None
