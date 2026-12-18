@@ -13,6 +13,8 @@ setup(
     zip_safe=False,
     maintainer="Catbot",
     maintainer_email="hiroto125takeuchi@gmail.com",
-    description="Shared supervisor core: mode/gate logic, jobs, health, heartbeat recovery",
+    description=(
+        "Shared supervisor core: mode/gate logic, jobs, health, heartbeat recovery"
+    ),
     license="MIT",
 )

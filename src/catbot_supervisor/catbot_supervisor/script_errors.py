@@ -29,14 +29,15 @@ def clear_timeout_reason(body, names, timeout, fresh):
                 value = getattr(state, field)
                 if value:
                     labels = getattr(state, field.replace("_flags", "_messages"), ())
+                    joined = ", ".join(labels or ("UNDECODED",))
                     faults.append(
-                        f"{field.removesuffix('_error_flags')}={value} [{', '.join(labels or ('UNDECODED',))}]"
+                        f"{field.removesuffix('_error_flags')}={value} [{joined}]"
                     )
             blocked.append(f"{name}: {', '.join(faults)}")
     if not blocked:
         return (
-            prefix
-            + "Clearance was not confirmed before the deadline; the latest report has no blocking axis faults."
+            prefix + "Clearance was not confirmed before the deadline; the latest "
+            "report has no blocking axis faults."
         )
     return (
         prefix

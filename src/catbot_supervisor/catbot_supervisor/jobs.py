@@ -1,5 +1,6 @@
 """Allowlisted process groups with asynchronous, coalesced start/stop/restart."""
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -84,10 +85,8 @@ class Jobs:
 
     @staticmethod
     def _signal(child, sig):
-        try:
+        with contextlib.suppress(ProcessLookupError):
             os.killpg(child.pid, sig)
-        except ProcessLookupError:
-            pass
 
     def running(self, name):
         with self._lock:
