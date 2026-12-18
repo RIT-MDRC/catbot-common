@@ -62,7 +62,7 @@ def validate_mapping(data):
         if not isinstance(values, (list, tuple)) or len(values) != len(ACTION_NAMES):
             raise ValueError(f"{key} must contain 12 values")
         columns.append(values)
-    for values in zip(*columns):
+    for values in zip(*columns, strict=True):
         validate_joint_mapping(*values)
 
 
@@ -80,7 +80,7 @@ def _vector(value, size, name):
 def _merge(base, overlay):
     """Calibration may change known fields only; arrays replace atomically."""
     if not isinstance(overlay, dict):
-        raise ValueError("Calibration must be an object")
+        raise TypeError("Calibration must be an object")
     for key, value in overlay.items():
         if key not in base:
             raise ValueError(f"Unknown calibration field: {key}")
@@ -102,7 +102,7 @@ def load_profile(source=None, calibration=None):
     """Read a profile or resolved object, apply calibration, and validate it."""
     try:
         return _load_profile(source, calibration)
-    except (TypeError, KeyError, AttributeError, OverflowError) as error:
+    except (KeyError, AttributeError, OverflowError) as error:
         raise ValueError("Malformed hardware profile") from error
 
 
@@ -293,7 +293,7 @@ def _finite_model_data(value):
         resolve(key)
     for key, item in value.items():
         if not isinstance(key, str):
-            raise ValueError("Model setting names must be strings")
+            raise TypeError("Model setting names must be strings")
         if type(item) is bool:
             continue
         if isinstance(item, list):

@@ -155,6 +155,11 @@ def test_duplicate_names_axes_and_unknown_calibration_rejected(design):
             load_profile(design, overlay)
 
 
+def test_non_object_calibration_raises_type_error(design):
+    with pytest.raises(TypeError, match="Calibration must be an object"):
+        load_profile(design, {"sensors": []})
+
+
 def test_linkage_validation_checks_interior_of_range(design):
     rotary = design["transmissions"]["rotary"]
     rotary.pop("motor_turns_per_actuator_turn")
@@ -183,7 +188,9 @@ def test_selected_profile_is_valid_without_freezing_calibration(
     assert len(set(mapping["actuator_names"])) == len(ACTION_NAMES)
     assert all(
         low < high
-        for low, high in zip(mapping["minimum_degrees"], mapping["maximum_degrees"])
+        for low, high in zip(
+            mapping["minimum_degrees"], mapping["maximum_degrees"], strict=True
+        )
     )
 
 
