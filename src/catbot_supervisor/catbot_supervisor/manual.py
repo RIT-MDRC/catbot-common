@@ -1,7 +1,6 @@
 """Pure bookkeeping for supervised manual targets; no hardware I/O."""
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 MAX_CLIENT_LENGTH = 128
@@ -20,11 +19,11 @@ class ManualControl:
 
     def __init__(
         self,
-        drag_timeout: float = 0.5,
-        move_timeout: float = 15.0,
-        position_tolerance: float = 1.0,
-        velocity_tolerance: float = 1.0,
-    ) -> None:
+        drag_timeout=0.5,
+        move_timeout=15.0,
+        position_tolerance=1.0,
+        velocity_tolerance=1.0,
+    ):
         if not all(
             math.isfinite(x) and x > 0
             for x in (
@@ -43,17 +42,8 @@ class ManualControl:
         self.sequences = {}
 
     def accept(
-        self,
-        *,
-        client: str,
-        sequence: int,
-        axis: str,
-        position: float,
-        minimum: float,
-        maximum: float,
-        now: float,
-        streaming: bool,
-    ) -> None:
+        self, *, client, sequence, axis, position, minimum, maximum, now, streaming
+    ):
         if not client or len(client) > MAX_CLIENT_LENGTH or not axis:
             raise ValueError("manual client and axis are required")
         if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:
@@ -68,9 +58,7 @@ class ManualControl:
         self.sequences[key] = sequence
         self.targets[axis] = ManualTarget(position, now, now, streaming)
 
-    def tick(
-        self, now: float, feedback: Mapping[str, tuple[bool, float, float]]
-    ) -> list[str]:
+    def tick(self, now, feedback):
         """Retire timed-out or settled non-streaming targets; return timed-out axes."""
         timed_out = []
         for axis, target in list(self.targets.items()):
@@ -94,5 +82,5 @@ class ManualControl:
                     del self.targets[axis]
         return timed_out
 
-    def active(self) -> bool:
+    def active(self):
         return bool(self.targets)

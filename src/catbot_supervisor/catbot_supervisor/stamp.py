@@ -12,7 +12,7 @@ from pathlib import Path
 STAMP_RELATIVE_PATH = Path("install/.catbot-build-stamp")
 
 
-def read_build_stamp(workspace: str | Path) -> dict[str, str]:
+def read_build_stamp(workspace):
     """Return the stamp fields for a workspace, or {} if unreadable."""
     try:
         text = (Path(workspace) / STAMP_RELATIVE_PATH).read_text()
@@ -26,6 +26,6 @@ def read_build_stamp(workspace: str | Path) -> dict[str, str]:
     return fields
 
 
-def stamp_head(workspace: str | Path) -> str | None:
+def stamp_head(workspace):
     """The git head the last successful full build recorded, or None."""
     return read_build_stamp(workspace).get("head") or None

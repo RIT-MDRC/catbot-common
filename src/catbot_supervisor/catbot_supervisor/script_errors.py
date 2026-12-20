@@ -1,16 +1,5 @@
 """Explain the feedback condition that prevented a script from advancing."""
 
-from collections.abc import Iterable, Mapping
-from typing import Protocol
-
-
-class MotorErrorState(Protocol):
-    """Structural view of one actuator's BodyErrorState entry."""
-
-    heartbeat_available: bool
-    axis_error_flags: int
-
-
 # Actuator error fields in BodyErrorState order. Defined here, in
 # the shared core, so Pi homing/recovery and script reporting read
 # one list; homing imports it from here after the Phase 3 switch.
@@ -23,12 +12,7 @@ ERROR_FIELDS = (
 )
 
 
-def clear_timeout_reason(
-    body: Mapping[str, MotorErrorState],
-    names: Iterable[str],
-    timeout: float,
-    fresh: bool,
-) -> str:
+def clear_timeout_reason(body, names, timeout, fresh):
     prefix = f"Script step timed out: wait_clear ({timeout:g} s). "
     if not fresh:
         return prefix + "No fresh /body/state/error feedback; check Foundation and CAN."

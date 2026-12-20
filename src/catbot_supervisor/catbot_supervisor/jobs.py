@@ -6,7 +6,6 @@ import signal
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Mapping
 
 # Stop escalation: SIGINT, then SIGTERM after this, then SIGKILL after that.
 SIGTERM_AFTER = 3.0
@@ -15,11 +14,7 @@ STOP_ESCALATION_TIMEOUT = SIGTERM_AFTER + SIGKILL_AFTER
 
 
 class Jobs:
-    def __init__(
-        self,
-        commands: Mapping[str, list[str]],
-        before_start: Callable[[str], None] | None = None,
-    ) -> None:
+    def __init__(self, commands, before_start=None):
         for name, command in commands.items():
             if (
                 not name
@@ -38,11 +33,11 @@ class Jobs:
         # _spawn/_signal only run underneath it.
         self._lock = threading.RLock()
 
-    def validate_name(self, name: str) -> None:
+    def validate_name(self, name):
         if name not in self.commands:
             raise ValueError("Unknown Orin job")
 
-    def _spawn(self, name: str) -> None:
+    def _spawn(self, name):
         if self.before_start is not None:
             self.before_start(name)
         self.children[name] = subprocess.Popen(
@@ -52,7 +47,7 @@ class Jobs:
         self.errors.pop(name, None)
         self.exits.pop(name, None)
 
-    def start(self, name: str, now: float | None = None) -> None:
+    def start(self, name, now=None):
         with self._lock:
             self.validate_name(name)
             if self.running(name):
@@ -67,7 +62,7 @@ class Jobs:
             else:
                 self._spawn(name)
 
-    def restart(self, name: str, now: float) -> None:
+    def restart(self, name, now):
         with self._lock:
             self.validate_name(name)
             if name in self.pending:
@@ -78,7 +73,7 @@ class Jobs:
                 self.pending.add(name)
                 self.stop(name, now, cancel_pending=False)
 
-    def stop(self, name: str, now: float, cancel_pending: bool = True) -> None:
+    def stop(self, name, now, cancel_pending=True):
         with self._lock:
             self.validate_name(name)
             if cancel_pending:
@@ -89,18 +84,18 @@ class Jobs:
                 self.stopping[name] = (now + SIGTERM_AFTER, 0)
 
     @staticmethod
-    def _signal(child: subprocess.Popen[bytes], sig: signal.Signals) -> None:
+    def _signal(child, sig):
         with contextlib.suppress(ProcessLookupError):
             os.killpg(child.pid, sig)
 
-    def running(self, name: str) -> bool:
+    def running(self, name):
         with self._lock:
             child = self.children.get(name)
             return (
                 child is not None and child.poll() is None and name not in self.stopping
             )
 
-    def is_stopped(self, name: str) -> bool:
+    def is_stopped(self, name):
         """True only once the process has exited and been reaped."""
         with self._lock:
             self.validate_name(name)
@@ -110,9 +105,7 @@ class Jobs:
                 and name not in self.pending
             )
 
-    def wait_until(
-        self, condition: Callable[[], bool], timeout: float, interval: float = 0.02
-    ) -> bool:
+    def wait_until(self, condition, timeout, interval=0.02):
         """Drive the escalation/reaping tick until condition() or timeout.
 
         Lets a caller on another thread wait for job completion without
@@ -128,11 +121,11 @@ class Jobs:
                 return False
             time.sleep(min(interval, remaining))
 
-    def wait_stopped(self, name: str, timeout: float, interval: float = 0.02) -> bool:
+    def wait_stopped(self, name, timeout, interval=0.02):
         self.validate_name(name)
         return self.wait_until(lambda: self.is_stopped(name), timeout, interval)
 
-    def tick(self, now: float) -> None:
+    def tick(self, now):
         with self._lock:
             for name, child in list(self.children.items()):
                 if name not in self.stopping and child.poll() is not None:
@@ -169,7 +162,7 @@ class Jobs:
                         self.pending.discard(name)
                         self.errors[name] = str(error)
 
-    def status(self, name: str = "") -> dict[str, dict[str, str | int | None]]:
+    def status(self, name=""):
         with self._lock:
             names = [name] if name else list(self.commands)
             for value in names:
@@ -192,7 +185,7 @@ class Jobs:
                 for value in names
             }
 
-    def close(self) -> None:
+    def close(self):
         with self._lock:
             self.pending.clear()
             for child in self.children.values():
