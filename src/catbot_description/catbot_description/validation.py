@@ -6,20 +6,16 @@ protocol, supervisor configuration) so the copies cannot drift.
 
 import math
 from collections.abc import Mapping
-from typing import cast
 
 JsonObject = dict[str, object]
 
 
 def finite_number(value: object, name: str, *, positive: bool = False) -> float:
-    if type(value) not in (int, float):
+    if type(value) not in (int, float) or not math.isfinite(value):
         raise ValueError(f"{name} must be finite numeric data")
-    number = cast("float", value)
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be finite numeric data")
-    if positive and number <= 0:
+    if positive and value <= 0:
         raise ValueError(f"{name} must be positive")
-    return number
+    return value
 
 
 def finite_values(
