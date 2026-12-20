@@ -12,7 +12,7 @@ from catbot_supervisor.jobs import Jobs
     "commands", [{"bad": "shell"}, {"bad": []}, {"": ["cmd"]}, {"bad": ["cmd", 2]}]
 )
 def test_jobs_reject_unregistered_or_malformed_commands(commands):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Jobs require names and nonempty argv lists"):
         Jobs(commands)
 
 
@@ -22,7 +22,7 @@ def test_only_registered_jobs_start_and_repeated_start_is_idempotent(monkeypatch
     spawn = Mock(return_value=child)
     monkeypatch.setattr(subprocess, "Popen", spawn)
     jobs = Jobs({"record": ["recorder", "--output", "recordings/file"]})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Unknown Orin job"):
         jobs.start("unknown")
     jobs.start("record")
     jobs.start("record")
@@ -74,7 +74,8 @@ def test_stopping_child_that_already_exited_is_reaped_without_escalation_wait(
     child.returncode = 0
     # Still inside the SIGTERM grace window: the reap must not wait for it.
     jobs.tick(2)
-    assert not jobs.children and not jobs.stopping
+    assert not jobs.children
+    assert not jobs.stopping
     assert jobs.is_stopped("policy")
     # The group still gets one SIGKILL so descendants cannot outlive it.
     assert signals == [(123, signal.SIGKILL)]
@@ -92,7 +93,8 @@ def test_wait_stopped_returns_once_a_real_job_is_reaped():
         # after the full 3 s + 2 s escalation grace for live processes.
         assert time.monotonic() - started < 3.0
         assert jobs.is_stopped("worker")
-        assert not jobs.children and not jobs.stopping
+        assert not jobs.children
+        assert not jobs.stopping
     finally:
         jobs.close()
 
@@ -161,14 +163,16 @@ def test_restart_is_coalesced_and_rechecks_preflight_before_new_process(monkeypa
     jobs.tick(4)
     children[0].poll.return_value = 0
     jobs.tick(6)
-    assert spawn.call_count == 2 and prepare.call_count == 2
+    assert spawn.call_count == 2
+    assert prepare.call_count == 2
     assert jobs.children["policy"].pid == 124
     jobs.restart("policy", 7)
     jobs.stop("policy", 7)
     jobs.tick(10)
     children[1].poll.return_value = 0
     jobs.tick(12)
-    assert not jobs.pending and spawn.call_count == 2
+    assert not jobs.pending
+    assert spawn.call_count == 2
 
 
 def test_queued_restart_fails_closed_if_preflight_changes(monkeypatch):

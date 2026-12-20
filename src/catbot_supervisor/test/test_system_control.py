@@ -37,12 +37,14 @@ def test_operator_emergency_is_allowed():
 )
 def test_other_modes_are_refused(mode):
     refusal = allowed(mode=mode)
-    assert "disarmed" in refusal and "operator emergency" in refusal
+    assert "disarmed" in refusal
+    assert "operator emergency" in refusal
 
 
 def test_non_operator_emergency_is_refused():
     refusal = allowed(mode="emergency", reason="Orin heartbeat lost")
-    assert "non-operator" in refusal and "Orin heartbeat lost" in refusal
+    assert "non-operator" in refusal
+    assert "Orin heartbeat lost" in refusal
 
 
 def test_missing_or_stale_pi_status_is_refused():
@@ -79,7 +81,7 @@ def test_commands_use_the_service_file_and_a_detached_transient_unit():
         "/usr/bin/systemctl",
         "reboot",
     ]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Unknown system action"):
         system_action_command("kill")
 
 

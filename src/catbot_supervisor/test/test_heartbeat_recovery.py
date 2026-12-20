@@ -49,5 +49,5 @@ def test_motor_fault_cancels_automatic_recovery_even_if_it_later_clears():
 
 @pytest.mark.parametrize("seconds", [0, -1, float("nan"), float("inf")])
 def test_invalid_stability_period_is_rejected(seconds):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="heartbeat_recovery_seconds must be positive"):
         HeartbeatRecovery(seconds)
