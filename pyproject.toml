@@ -34,3 +34,31 @@ include = ["src/catbot_supervisor/catbot_supervisor/launch_helpers.py"]
 
 [tool.ty.overrides.rules]
 import-not-found = "ignore"
+
+[tool.importlinter]
+root_packages = ["catbot_description", "catbot_supervisor"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Common packages must not import machine, ROS, torch, or hardware modules"
+type = "forbidden"
+source_modules = ["catbot_description", "catbot_supervisor"]
+forbidden_modules = [
+    "foundation",
+    "catbot_policy",
+    "catbot_launcher",
+    "catbot_sim",
+    "catbot_supervisor_pi",
+    "catbot_supervisor_orin",
+    "rclpy",
+    "torch",
+    "can",
+    "gpiozero",
+    "RPi",
+    "smbus2",
+]
+
+[[tool.importlinter.contracts]]
+name = "No cross-package imports inside common"
+type = "independence"
+modules = ["catbot_description", "catbot_supervisor"]

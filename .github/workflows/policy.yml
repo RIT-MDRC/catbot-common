@@ -23,6 +23,11 @@ jobs:
         run: uv run --locked --group dev python scripts/check_suppressions.py
       - name: ty check
         run: uv run --locked --group dev ty check
+      - name: Import contracts
+        run: PYTHONPATH=src/catbot_description:src/catbot_supervisor uv run --locked --group dev lint-imports
+      - name: No adafruit_ imports in common packages
+        run: |
+          ! grep -rnE '^\s*(from|import)\s+adafruit_' src/catbot_description/catbot_description src/catbot_supervisor/catbot_supervisor
   unit:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
