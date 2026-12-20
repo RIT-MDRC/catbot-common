@@ -4,14 +4,14 @@ import math
 
 
 class HeartbeatRecovery:
-    def __init__(self, stable_seconds=1.0):
+    def __init__(self, stable_seconds: float = 1.0) -> None:
         if not math.isfinite(stable_seconds) or stable_seconds <= 0:
             raise ValueError("heartbeat_recovery_seconds must be positive and finite")
         self.stable_seconds = stable_seconds
         self.kind = None
         self.healthy_since = None
 
-    def start(self, reason):
+    def start(self, reason: str) -> None:
         self.kind = (
             "motor"
             if reason.startswith("Foundation actuator heartbeat unavailable:")
@@ -25,7 +25,7 @@ class HeartbeatRecovery:
         )
         self.healthy_since = None
 
-    def ready(self, now, healthy, faulted=False):
+    def ready(self, now: float, healthy: bool, faulted: bool = False) -> bool:
         if faulted:
             self.kind = None
         if self.kind is None or not healthy:
