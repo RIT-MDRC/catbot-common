@@ -5,9 +5,12 @@ protocol, supervisor configuration) so the copies cannot drift.
 """
 
 import math
+from collections.abc import Mapping
+
+JsonObject = dict[str, object]
 
 
-def finite_number(value, name, *, positive=False):
+def finite_number(value: object, name: str, *, positive: bool = False) -> float:
     if type(value) not in (int, float) or not math.isfinite(value):
         raise ValueError(f"{name} must be finite numeric data")
     if positive and value <= 0:
@@ -15,7 +18,9 @@ def finite_number(value, name, *, positive=False):
     return value
 
 
-def finite_values(values, size, name, *, allow_bool=False):
+def finite_values(
+    values: object, size: int, name: str, *, allow_bool: bool = False
+) -> list[float]:
     if not isinstance(values, (list, tuple)) or len(values) != size:
         raise ValueError(f"{name} must contain {size} values")
     if any(
@@ -28,7 +33,7 @@ def finite_values(values, size, name, *, allow_bool=False):
     return list(values)
 
 
-def validate_positive(values):
+def validate_positive(values: Mapping[str, object]) -> None:
     for name, value in values.items():
         if (
             isinstance(value, bool)
