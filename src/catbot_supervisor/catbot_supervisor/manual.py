@@ -3,6 +3,8 @@
 import math
 from dataclasses import dataclass
 
+MAX_CLIENT_LENGTH = 128
+
 
 @dataclass
 class ManualTarget:
@@ -42,7 +44,7 @@ class ManualControl:
     def accept(
         self, *, client, sequence, axis, position, minimum, maximum, now, streaming
     ):
-        if not client or len(client) > 128 or not axis:
+        if not client or len(client) > MAX_CLIENT_LENGTH or not axis:
             raise ValueError("manual client and axis are required")
         if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:
             raise ValueError("invalid manual command sequence")

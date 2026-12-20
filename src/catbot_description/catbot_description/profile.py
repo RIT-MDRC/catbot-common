@@ -9,6 +9,12 @@ from pathlib import Path
 
 from .validation import finite_number as _number
 
+SCHEMA_VERSION_GEOMETRY = 2
+SCHEMA_VERSION_MODEL = 3
+JOINT_LIMIT_COUNT = 2
+QUATERNION_MIN_NORM = 1e-6
+FULL_TURN_DEGREES = 360
+
 ACTION_NAMES = tuple(
     f"{leg}_{joint}"
     for leg in ("fl", "fr", "rl", "rr")
@@ -110,26 +116,40 @@ def _load_profile(source=None, calibration=None):
     data = _read(default_profile_path() if source in (None, "", "default") else source)
     for joint in data.get("joints", {}).values():
         joint.setdefault("screw_zero_offset_cm", None)
-    if calibration:
-        overlay = _read(calibration)
-        if not isinstance(overlay, dict) or not overlay.keys() <= {"joints", "sensors"}:
-            raise ValueError("Calibration may contain only joints and sensors")
-        # Keep wiring, transmissions and physical limits in the robot design.
-        for joint, values in overlay.get("joints", {}).items():
-            if not isinstance(values, dict) or not values.keys() <= {
-                "model_offset_deg",
-                "screw_zero_offset_cm",
-            }:
-                raise ValueError(f"Invalid joint calibration: {joint}")
-        _merge(data, overlay)
+    _apply_calibration(data, calibration)
+    _validate_profile_header(data)
+    _keys(data["joints"], ACTION_NAMES, "joints")
+    _validate_transmissions(data)
+    _validate_joints(data)
+    _validate_sensors(data)
+    return data
+
+
+def _apply_calibration(data, calibration):
+    if not calibration:
+        return
+    overlay = _read(calibration)
+    if not isinstance(overlay, dict) or not overlay.keys() <= {"joints", "sensors"}:
+        raise ValueError("Calibration may contain only joints and sensors")
+    # Keep wiring, transmissions and physical limits in the robot design.
+    for joint, values in overlay.get("joints", {}).items():
+        if not isinstance(values, dict) or not values.keys() <= {
+            "model_offset_deg",
+            "screw_zero_offset_cm",
+        }:
+            raise ValueError(f"Invalid joint calibration: {joint}")
+    _merge(data, overlay)
+
+
+def _validate_profile_header(data):
     _keys(
         data,
         {"schema_version", "name", "joints", "transmissions", "sensors"}
         | (
             {"model"}
-            if data.get("schema_version") == 3
+            if data.get("schema_version") == SCHEMA_VERSION_MODEL
             else {"geometry"}
-            if data.get("schema_version") == 2
+            if data.get("schema_version") == SCHEMA_VERSION_GEOMETRY
             else set()
         )
         | (data.keys() & {"foundation", "world"}),
@@ -141,9 +161,9 @@ def _load_profile(source=None, calibration=None):
         3,
     ):
         raise ValueError("Unsupported hardware profile schema_version")
-    if data["schema_version"] == 3:
+    if data["schema_version"] == SCHEMA_VERSION_MODEL:
         _finite_model_data(data["model"])
-    elif data["schema_version"] == 2:
+    elif data["schema_version"] == SCHEMA_VERSION_GEOMETRY:
         _validate_geometry(data["geometry"])
     if "world" in data:
         if "model" not in data:
@@ -156,7 +176,9 @@ def _load_profile(source=None, calibration=None):
         raise ValueError("Invalid Foundation I/O settings")
     if not isinstance(data["name"], str) or not data["name"].strip():
         raise ValueError("Profile name is required")
-    _keys(data["joints"], ACTION_NAMES, "joints")
+
+
+def _validate_transmissions(data):
     if not isinstance(data["transmissions"], dict) or not data["transmissions"]:
         raise ValueError("Transmissions are required")
     for name, transmission in data["transmissions"].items():
@@ -172,7 +194,7 @@ def _load_profile(source=None, calibration=None):
         if type(transmission["inverted"]) is not bool:
             raise ValueError("Transmission inverted must be boolean")
         if "model" in transmission:
-            if data["schema_version"] != 2:
+            if data["schema_version"] != SCHEMA_VERSION_GEOMETRY:
                 raise ValueError(
                     "Transmission model settings require a version 2 profile"
                 )
@@ -196,6 +218,9 @@ def _load_profile(source=None, calibration=None):
             _validate_linkage(transmission["ballscrew_linkage"])
         else:
             _number(transmission["motor_turns_per_actuator_turn"], name, positive=True)
+
+
+def _validate_joints(data):
     validate_actuator_names(
         [joint["actuator_name"] for joint in data["joints"].values()]
     )
@@ -215,7 +240,7 @@ def _load_profile(source=None, calibration=None):
             action,
         )
         limits = joint["limits_deg"]
-        if not isinstance(limits, list) or len(limits) != 2:
+        if not isinstance(limits, list) or len(limits) != JOINT_LIMIT_COUNT:
             raise ValueError("limits_deg must contain 2 numbers")
         low, high = limits
         validate_joint_mapping(
@@ -245,6 +270,9 @@ def _load_profile(source=None, calibration=None):
         if axis in axes:
             raise ValueError("Duplicate MC axis on bus")
         axes.add(axis)
+
+
+def _validate_sensors(data):
     _keys(
         data["sensors"],
         {
@@ -259,13 +287,12 @@ def _load_profile(source=None, calibration=None):
     for name in ("body_from_camera_wxyz", "body_from_imu_wxyz"):
         q = _vector(data["sensors"][name], 4, name)
         norm = math.hypot(*q)
-        if not math.isfinite(norm) or norm < 1e-6:
+        if not math.isfinite(norm) or norm < QUATERNION_MIN_NORM:
             raise ValueError("Sensor quaternion must have a finite nonzero norm")
         if not math.isclose(norm, 1.0, rel_tol=0, abs_tol=1e-12):
             data["sensors"][name] = [v / norm for v in q]
     if type(data["sensors"]["imu_includes_gravity"]) is not bool:
         raise ValueError("imu_includes_gravity must be boolean")
-    return data
 
 
 def _finite_model_data(value):
@@ -381,7 +408,7 @@ def _validate_linkage(link):
 def _reachable(link, low, high):
     # Check extrema across the whole interval, including interior multiples of pi.
     angles = [math.radians(low), math.radians(high)]
-    if high - low >= 360:
+    if high - low >= FULL_TURN_DEGREES:
         angles += [0, math.pi]
     else:
         angles += [

@@ -180,7 +180,7 @@ def test_idle_gap_cannot_bypass_action_validation(changes):
     action(gate, sequence=1)
     assert not action(gate, sequence=4, **changes)
     assert gate.action_sequence == 1
-    assert gate.action_at == 10.02
+    assert gate.action_at == pytest.approx(10.02, rel=0, abs=0)
     assert not action(gate, sequence=4, stamp=100.02)
     assert gate.action_sequence == 4
 
@@ -491,7 +491,7 @@ def test_freshness_latch_clears_on_link_recovery_not_action_recovery():
     # An action-stream trip is not cleared by link recovery.
     assert not latch.due("Orin action stream stale", 200.5)
     latch.clear_link()
-    assert latch.tripped_at == 200.0
+    assert latch.tripped_at == pytest.approx(200.0, rel=0, abs=0)
     assert latch.due("Orin action stream stale", 201.0)
 
 
@@ -501,7 +501,7 @@ def test_gate_link_recovery_disarms_latch_without_fresh_action():
     assert not gate.check(10.6)
     assert gate.reason == "Orin heartbeat lost"
     assert gate.mode == Mode.RUNNING
-    assert gate.freshness_latch.tripped_at == 10.6
+    assert gate.freshness_latch.tripped_at == pytest.approx(10.6, rel=0, abs=0)
     # Heartbeat + probe echo recover; no fresh action has arrived.
     probe = gate.probe(10.6)
     assert gate.heartbeat("session", 2, False, probe, 10.61)
@@ -534,11 +534,11 @@ def test_delayed_queue_never_refreshes_action_watchdog():
         ["motor"],
         [0.0],
     )
-    assert gate.action_at == 9.99
+    assert gate.action_at == pytest.approx(9.99, rel=0, abs=0)
     assert gate.mode == Mode.DEGRADED
     # Later queued messages cannot reopen a fail-latched gate.
     assert not gate.action("session", 2, 100.0, 100.0, 10.01, ["motor"], [1.0])
-    assert gate.action_at == 9.99
+    assert gate.action_at == pytest.approx(9.99, rel=0, abs=0)
 
 
 @pytest.mark.parametrize(
