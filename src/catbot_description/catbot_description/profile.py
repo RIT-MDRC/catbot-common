@@ -8,7 +8,7 @@ import os
 from collections.abc import Collection
 from pathlib import Path
 
-from .validation import JsonObject
+from .validation import JsonObject, json_list, json_object, json_string
 from .validation import finite_number as _number
 
 SCHEMA_VERSION_GEOMETRY = 2
@@ -74,9 +74,10 @@ def validate_mapping(data: JsonObject) -> None:
         validate_joint_mapping(*values)
 
 
-def _keys(value: object, expected: Collection[str], name: str) -> None:
+def _keys(value: object, expected: Collection[str], name: str) -> JsonObject:
     if not isinstance(value, dict) or value.keys() != set(expected):
         raise ValueError(f"Invalid {name} fields; expected {sorted(expected)}")
+    return value
 
 
 def _vector(value: object, size: int, name: str) -> list[float]:
@@ -92,8 +93,11 @@ def _merge(base: JsonObject, overlay: JsonObject) -> None:
     for key, value in overlay.items():
         if key not in base:
             raise ValueError(f"Unknown calibration field: {key}")
-        if isinstance(base[key], dict):
-            _merge(base[key], value)
+        base_value = base[key]
+        if isinstance(base_value, dict):
+            if not isinstance(value, dict):
+                raise TypeError("Calibration must be an object")
+            _merge(base_value, value)
         else:
             base[key] = copy.deepcopy(value)
 
@@ -122,8 +126,11 @@ def _load_profile(
     calibration: str | Path | JsonObject | None = None,
 ) -> JsonObject:
     data = _read(default_profile_path() if source in (None, "", "default") else source)
-    for joint in data.get("joints", {}).values():
-        joint.setdefault("screw_zero_offset_cm", None)
+    joints = data.get("joints", {})
+    if isinstance(joints, dict):
+        for joint in joints.values():
+            if isinstance(joint, dict):
+                joint.setdefault("screw_zero_offset_cm", None)
     _apply_calibration(data, calibration)
     _validate_profile_header(data)
     _keys(data["joints"], ACTION_NAMES, "joints")
@@ -142,7 +149,7 @@ def _apply_calibration(
     if not isinstance(overlay, dict) or not overlay.keys() <= {"joints", "sensors"}:
         raise ValueError("Calibration may contain only joints and sensors")
     # Keep wiring, transmissions and physical limits in the robot design.
-    for joint, values in overlay.get("joints", {}).items():
+    for joint, values in json_object(overlay.get("joints", {}), "joints").items():
         if not isinstance(values, dict) or not values.keys() <= {
             "model_offset_deg",
             "screw_zero_offset_cm",
@@ -189,9 +196,11 @@ def _validate_profile_header(data: JsonObject) -> None:
 
 
 def _validate_transmissions(data: JsonObject) -> None:
-    if not isinstance(data["transmissions"], dict) or not data["transmissions"]:
+    transmissions = data["transmissions"]
+    if not isinstance(transmissions, dict) or not transmissions:
         raise ValueError("Transmissions are required")
-    for name, transmission in data["transmissions"].items():
+    for name, raw_transmission in transmissions.items():
+        transmission = json_object(raw_transmission, name)
         common = {"inverted", "trajectory_velocity", "trajectory_acceleration"}
         linkage = "ballscrew_linkage" in transmission
         _keys(
@@ -225,19 +234,21 @@ def _validate_transmissions(data: JsonObject) -> None:
         ):
             _quantity(transmission[key], unit, key)
         if linkage:
-            _validate_linkage(transmission["ballscrew_linkage"])
+            _validate_linkage(json_object(transmission["ballscrew_linkage"], "linkage"))
         else:
             _number(transmission["motor_turns_per_actuator_turn"], name, positive=True)
 
 
 def _validate_joints(data: JsonObject) -> None:
+    joints = _keys(data["joints"], ACTION_NAMES, "joints")
     validate_actuator_names(
-        [joint["actuator_name"] for joint in data["joints"].values()]
+        [json_object(joint, "joints")["actuator_name"] for joint in joints.values()]
     )
     axes = set()
-    for action, joint in data["joints"].items():
-        _keys(
-            joint,
+    transmissions = json_object(data["transmissions"], "transmissions")
+    for action, raw_joint in joints.items():
+        joint = _keys(
+            raw_joint,
             {
                 "actuator_name",
                 "model_sign",
@@ -252,29 +263,36 @@ def _validate_joints(data: JsonObject) -> None:
         limits = joint["limits_deg"]
         if not isinstance(limits, list) or len(limits) != JOINT_LIMIT_COUNT:
             raise ValueError("limits_deg must contain 2 numbers")
-        low, high = limits
+        low = _number(limits[0], "Joint mapping")
+        high = _number(limits[1], "Joint mapping")
         validate_joint_mapping(
-            joint["model_sign"], joint["model_offset_deg"], low, high
+            _number(joint["model_sign"], "Joint mapping"),
+            _number(joint["model_offset_deg"], "Joint mapping"),
+            low,
+            high,
         )
-        if joint["transmission"] not in data["transmissions"]:
+        transmission_name = json_string(joint["transmission"], "transmission")
+        if transmission_name not in transmissions:
             raise ValueError("Unknown transmission")
-        transmission = data["transmissions"][joint["transmission"]]
+        transmission = json_object(transmissions[transmission_name], "transmission")
         if joint["screw_zero_offset_cm"] is not None:
             _number(joint["screw_zero_offset_cm"], "screw_zero_offset_cm")
             if "ballscrew_linkage" not in transmission:
                 raise ValueError("Screw zero offset requires a ballscrew transmission")
         if "ballscrew_linkage" in transmission:
-            _reachable(transmission["ballscrew_linkage"], low, high)
-        mc = joint["mc"]
-        _keys(
-            mc,
+            _reachable(
+                json_object(transmission["ballscrew_linkage"], "linkage"), low, high
+            )
+        mc = _keys(
+            joint["mc"],
             {"bus", "axisID", "controller_reboot_axis", "control_mode", "input_mode"},
             "mc",
         )
         if not isinstance(mc["bus"], str) or not mc["bus"]:
             raise ValueError("MC bus is required")
         for key in ("axisID", "controller_reboot_axis", "control_mode", "input_mode"):
-            if type(mc[key]) is not int or mc[key] < 0:
+            value = mc[key]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError(f"Invalid MC {key}")
         axis = (mc["bus"], mc["axisID"])
         if axis in axes:
@@ -283,7 +301,7 @@ def _validate_joints(data: JsonObject) -> None:
 
 
 def _validate_sensors(data: JsonObject) -> None:
-    _keys(
+    sensors = _keys(
         data["sensors"],
         {
             "body_to_camera_xyz",
@@ -293,15 +311,15 @@ def _validate_sensors(data: JsonObject) -> None:
         },
         "sensors",
     )
-    _vector(data["sensors"]["body_to_camera_xyz"], 3, "body_to_camera_xyz")
+    _vector(sensors["body_to_camera_xyz"], 3, "body_to_camera_xyz")
     for name in ("body_from_camera_wxyz", "body_from_imu_wxyz"):
-        q = _vector(data["sensors"][name], 4, name)
+        q = _vector(sensors[name], 4, name)
         norm = math.hypot(*q)
         if not math.isfinite(norm) or norm < QUATERNION_MIN_NORM:
             raise ValueError("Sensor quaternion must have a finite nonzero norm")
         if not math.isclose(norm, 1.0, rel_tol=0, abs_tol=1e-12):
-            data["sensors"][name] = [v / norm for v in q]
-    if type(data["sensors"]["imu_includes_gravity"]) is not bool:
+            sensors[name] = [v / norm for v in q]
+    if type(sensors["imu_includes_gravity"]) is not bool:
         raise ValueError("imu_includes_gravity must be boolean")
 
 
@@ -309,26 +327,27 @@ def _finite_model_data(value: object) -> None:
     """The pinned renderer owns the complete model schema; never fill defaults."""
     if not isinstance(value, dict) or not value:
         raise ValueError("A complete model configuration is required")
+    model: JsonObject = value
     active = set()
 
     def resolve(key: str) -> object:
-        item = value[key]
+        item = model[key]
         if isinstance(item, dict):
             if (
                 item.keys() != {"ref"}
                 or not isinstance(item["ref"], str)
-                or item["ref"] not in value
+                or item["ref"] not in model
                 or key in active
             ):
                 raise ValueError("Invalid or cyclic model setting reference")
             active.add(key)
-            value[key] = copy.deepcopy(resolve(item["ref"]))
+            model[key] = copy.deepcopy(resolve(item["ref"]))
             active.remove(key)
-        return value[key]
+        return model[key]
 
-    for key in value:
+    for key in model:
         resolve(key)
-    for key, item in value.items():
+    for key, item in model.items():
         if not isinstance(key, str):
             raise TypeError("Model setting names must be strings")
         if type(item) is bool:
@@ -376,24 +395,29 @@ def _validate_geometry(geometry: object) -> None:
         or not geometry.keys() <= positive | signed | {"torso_size_m"}
     ):
         raise ValueError("Invalid geometry fields")
-    for key in geometry.keys() & (positive | signed):
-        geometry[key] = float(_number(geometry[key], key, positive=key in positive))
-    if "torso_size_m" in geometry:
-        size = _vector(geometry["torso_size_m"], 3, "torso_size_m")
+    fields: JsonObject = geometry
+    numbers = {
+        key: float(_number(fields[key], key, positive=key in positive))
+        for key in fields.keys() & (positive | signed)
+    }
+    fields.update(numbers)
+    if "torso_size_m" in fields:
+        size = _vector(fields["torso_size_m"], 3, "torso_size_m")
         if any(v <= 0 for v in size):
             raise ValueError("Torso dimensions must be positive")
-        geometry["torso_size_m"] = size
-    if {"front_hip_x_m", "rear_hip_x_m"} <= geometry.keys() and geometry[
+        fields["torso_size_m"] = size
+    if {"front_hip_x_m", "rear_hip_x_m"} <= numbers.keys() and numbers[
         "front_hip_x_m"
-    ] <= geometry["rear_hip_x_m"]:
+    ] <= numbers["rear_hip_x_m"]:
         raise ValueError("Front hips must be ahead of rear hips")
 
 
-def _quantity(value: object, unit: str, name: str) -> None:
-    _keys(value, {"value", "unit"}, name)
-    if value["unit"] != unit:
+def _quantity(value: object, unit: str, name: str) -> JsonObject:
+    quantity = _keys(value, {"value", "unit"}, name)
+    if quantity["unit"] != unit:
         raise ValueError(f"{name} requires {unit}")
-    _number(value["value"], name, positive=True)
+    _number(quantity["value"], name, positive=True)
+    return quantity
 
 
 def _validate_linkage(link: JsonObject) -> None:
@@ -404,18 +428,20 @@ def _validate_linkage(link: JsonObject) -> None:
     )
     for name in ("L1", "L2", "A", "B"):
         _number(link[name], name, positive=name in ("L1", "L2"))
-    if link["B"] < 0:
+    if _number(link["B"], "B") < 0:
         raise ValueError("Linkage B must be nonnegative")
     pitch = link["ballscrew_travel_per_motor_turn"]
     _quantity(pitch, "millimeters", "ballscrew_travel_per_motor_turn")
-    offset = link["x_offset"]
-    _keys(offset, {"value", "unit"}, "x_offset")
+    offset = _keys(link["x_offset"], {"value", "unit"}, "x_offset")
     if offset["unit"] != "centimeters":
         raise ValueError("x_offset requires centimeters")
     _number(offset["value"], "x_offset")
 
 
 def _reachable(link: JsonObject, low: float, high: float) -> None:
+    l1 = _number(link["L1"], "L1", positive=True)
+    l2 = _number(link["L2"], "L2", positive=True)
+    b = _number(link["B"], "B")
     # Check extrema across the whole interval, including interior multiples of pi.
     angles = [math.radians(low), math.radians(high)]
     if high - low >= FULL_TURN_DEGREES:
@@ -427,32 +453,26 @@ def _reachable(link: JsonObject, low: float, high: float) -> None:
                 math.ceil(angles[0] / math.pi), math.floor(angles[1] / math.pi) + 1
             )
         ]
-    if any(abs(link["B"] - link["L1"] * math.cos(a)) >= link["L2"] for a in angles):
+    if any(abs(b - l1 * math.cos(a)) >= l2 for a in angles):
         raise ValueError("Unreachable or singular linkage within joint limits")
     # The inverse used for measured feedback selects one assembly branch.
     for degrees in (low, high):
         angle = math.radians(degrees)
-        vertical = link["B"] - link["L1"] * math.cos(angle)
-        root = math.sqrt(link["L2"] ** 2 - vertical**2)
-        slope = (
-            -link["L1"] * math.cos(angle)
-            - vertical * link["L1"] * math.sin(angle) / root
-        )
-        if abs(slope) < 1e-9 * max(1, link["L1"]):
+        vertical = b - l1 * math.cos(angle)
+        root = math.sqrt(l2**2 - vertical**2)
+        slope = -l1 * math.cos(angle) - vertical * l1 * math.sin(angle) / root
+        if abs(slope) < 1e-9 * max(1, l1):
             raise ValueError("Singular knee linkage at joint limit")
-        horizontal = -link["L1"] * math.sin(angle) + root
-        distance = math.hypot(horizontal, link["B"])
+        horizontal = -l1 * math.sin(angle) + root
+        distance = math.hypot(horizontal, b)
         if not distance or not math.isfinite(distance):
             raise ValueError("Invalid knee linkage assembly")
-        cosine = (link["L1"] ** 2 + distance**2 - link["L2"] ** 2) / (
-            2 * link["L1"] * distance
-        )
+        cosine = (l1**2 + distance**2 - l2**2) / (2 * l1 * distance)
         if not math.isfinite(cosine) or abs(cosine) > 1 + 1e-10:
             raise ValueError("Unreachable knee linkage assembly")
         recovered = (
             math.degrees(
-                math.atan2(link["B"], horizontal)
-                + math.acos(max(-1.0, min(1.0, cosine)))
+                math.atan2(b, horizontal) + math.acos(max(-1.0, min(1.0, cosine)))
             )
             - 90
         )
@@ -469,13 +489,15 @@ def profile_hash(profile: JsonObject) -> str:
 
 
 def to_mapping(profile: JsonObject) -> JsonObject:
-    joints = [profile["joints"][name] for name in ACTION_NAMES]
+    profile_joints = json_object(profile["joints"], "joints")
+    joints = [json_object(profile_joints[name], "joints") for name in ACTION_NAMES]
+    limits = [json_list(joint["limits_deg"], "limits_deg") for joint in joints]
     return {
         "actuator_names": [j["actuator_name"] for j in joints],
         "signs": [j["model_sign"] for j in joints],
         "offsets_degrees": [j["model_offset_deg"] for j in joints],
-        "minimum_degrees": [j["limits_deg"][0] for j in joints],
-        "maximum_degrees": [j["limits_deg"][1] for j in joints],
+        "minimum_degrees": [limit[0] for limit in limits],
+        "maximum_degrees": [limit[1] for limit in limits],
     }
 
 
@@ -507,7 +529,7 @@ def resolve_mapping(
 
 def foundation_config(config: JsonObject, profile: JsonObject) -> JsonObject:
     """Project profile data into registered Foundation parsers, preserving order."""
-    result = copy.deepcopy(profile.get("foundation", {}))
+    result = copy.deepcopy(json_object(profile.get("foundation", {}), "foundation"))
     if (config.keys() - {"robot_profile"}) & result.keys():
         raise ValueError("Foundation I/O must be defined once in the selected profile")
     result.update(copy.deepcopy(config))
@@ -518,21 +540,30 @@ def foundation_config(config: JsonObject, profile: JsonObject) -> JsonObject:
                 f"Hardware {key} must be defined in the robot profile only"
             )
     profiles, motors, actuators = {}, {}, {}
-    for joint in profile["joints"].values():
+    transmissions = json_object(profile["transmissions"], "transmissions")
+    can_bus = json_object(result.get("can_bus", {}), "can_bus")
+    for raw_joint in json_object(profile["joints"], "joints").values():
+        joint = json_object(raw_joint, "joints")
         name = joint["actuator_name"]
-        if joint["mc"]["bus"] not in result.get("can_bus", {}):
+        mc = json_object(joint["mc"], "mc")
+        if mc["bus"] not in can_bus:
             raise ValueError(f"Unknown CAN bus for {name}")
-        motion = copy.deepcopy(profile["transmissions"][joint["transmission"]])
+        transmission_name = json_string(joint["transmission"], "transmission")
+        motion = copy.deepcopy(
+            json_object(transmissions[transmission_name], "transmission")
+        )
         motion.pop("model", None)
+        limits = json_list(joint["limits_deg"], "limits_deg")
         if joint["screw_zero_offset_cm"] is not None:
-            motion["ballscrew_linkage"]["x_offset"] = {
+            linkage = json_object(motion["ballscrew_linkage"], "linkage")
+            linkage["x_offset"] = {
                 "value": joint["screw_zero_offset_cm"],
                 "unit": "centimeters",
             }
-        motion["position_min"] = {"value": joint["limits_deg"][0], "unit": "degrees"}
-        motion["position_max"] = {"value": joint["limits_deg"][1], "unit": "degrees"}
+        motion["position_min"] = {"value": limits[0], "unit": "degrees"}
+        motion["position_max"] = {"value": limits[1], "unit": "degrees"}
         profiles[name] = motion
-        motors[name] = copy.deepcopy(joint["mc"])
+        motors[name] = copy.deepcopy(mc)
         actuators[name] = {"motor": name, "profile": name}
     result.update(
         actuator_motion_profile=profiles, odrive_motor=motors, actuator=actuators

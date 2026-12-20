@@ -4,7 +4,7 @@ Total ban: no per-line and no file-level suppressions.
 
 The ban covers src/, tests/, scripts/, and the root conftest.py, outside
 samples/ and external/. The only escape hatches are per-file-ignores in
-ruff.toml and ty baseline entries, both visible in review. This script
+ruff.toml, visible in review. This script
 builds its pattern from fragments and excludes itself, so it never
 matches its own source.
 """
@@ -64,8 +64,7 @@ def main(argv: list[str]) -> int:
     hits = find_suppressions(root)
     if hits:
         sys.stderr.write(
-            "Inline suppressions are banned; use ruff.toml "
-            "per-file-ignores or a ty baseline entry instead:\n"
+            "Inline suppressions are banned; use ruff.toml per-file-ignores instead:\n"
         )
         for hit in hits:
             sys.stderr.write(f"  {hit}\n")
