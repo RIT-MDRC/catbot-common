@@ -8,6 +8,7 @@ is exercised, not just the happy path.
 import math
 
 import pytest
+from catbot_description.validation import json_list, json_object, json_string
 
 from catbot_description import (
     ACTION_TIMEOUT_SECONDS,
@@ -77,3 +78,15 @@ def test_timing_constants_are_positive_and_ordered():
     assert HEARTBEAT_TIMEOUT_SECONDS == COMMAND_TIMEOUT_SECONDS
     assert BODY_TIMEOUT_SECONDS == HEARTBEAT_TIMEOUT_SECONDS
     assert PI_LEASE_TIMEOUT_SECONDS > HEARTBEAT_TIMEOUT_SECONDS
+
+
+def test_json_boundary_helpers_return_narrowed_values():
+    assert json_object({"a": 1}, "x") == {"a": 1}
+    assert json_list([1], "x") == [1]
+    assert json_string("a", "x") == "a"
+    with pytest.raises(TypeError, match="Invalid x fields"):
+        json_object([], "x")
+    with pytest.raises(TypeError, match="x must be a list"):
+        json_list({}, "x")
+    with pytest.raises(TypeError, match="x must be a string"):
+        json_string(1, "x")

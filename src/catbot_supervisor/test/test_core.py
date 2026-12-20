@@ -1,6 +1,8 @@
 """Adversarial link decisions without ROS, clocks, or hardware."""
 
 import math
+from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 from catbot_supervisor.core import (
@@ -31,7 +33,15 @@ def test_status_sequence_normalizes_unsigned_values(value, expected):
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [(None, 0), (-1, 0), (0, 0), (12, 12), (0x100000000, 0xFFFFFFFF)],
+    [
+        (None, 0),
+        (-1, 0),
+        (0, 0),
+        (12, 12),
+        (0x100000000, 0xFFFFFFFF),
+        (Fraction(7, 2), 3),
+        (Decimal(9), 9),
+    ],
 )
 def test_status_uint32_normalizes_values(value, expected):
     result = status_uint32(value)

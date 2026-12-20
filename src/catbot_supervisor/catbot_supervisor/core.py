@@ -4,6 +4,28 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
+from typing import Protocol, runtime_checkable
+
+
+@runtime_checkable
+class _SupportsInt(Protocol):
+    def __int__(self) -> int: ...
+
+
+@runtime_checkable
+class _SupportsFloat(Protocol):
+    def __float__(self) -> float: ...
+
+
+@runtime_checkable
+class _SupportsIndex(Protocol):
+    def __index__(self) -> int: ...
+
+
+@runtime_checkable
+class _SupportsTrunc(Protocol):
+    def __trunc__(self) -> int: ...
+
 
 # Bounded boot grace: a peer that has not been seen yet is "waiting",
 # not lost, for this long after the gate first observes time. Motion
@@ -55,6 +77,10 @@ def status_sequence(value: object) -> int:
 
 
 def status_uint32(value: object) -> int:
+    if not isinstance(
+        value, (str, bytes, bytearray, _SupportsInt, _SupportsIndex, _SupportsTrunc)
+    ):
+        return 0
     try:
         integer = int(value)
         if integer < 0:
@@ -65,6 +91,10 @@ def status_uint32(value: object) -> int:
 
 
 def status_uint64(value: object) -> int:
+    if not isinstance(
+        value, (str, bytes, bytearray, _SupportsInt, _SupportsIndex, _SupportsTrunc)
+    ):
+        return 0
     try:
         integer = int(value)
         if integer < 0:
@@ -75,6 +105,8 @@ def status_uint64(value: object) -> int:
 
 
 def status_float(value: object) -> float:
+    if not isinstance(value, (str, bytes, bytearray, _SupportsFloat, _SupportsIndex)):
+        return 0.0
     try:
         number = float(value)
         return number if math.isfinite(number) else 0.0
