@@ -25,11 +25,11 @@ def allowed(**overrides):
 
 
 def test_disarmed_idle_is_allowed():
-    assert allowed() == ""
+    assert not allowed()
 
 
 def test_operator_emergency_is_allowed():
-    assert allowed(mode="emergency", reason="operator emergency") == ""
+    assert not allowed(mode="emergency", reason="operator emergency")
 
 
 @pytest.mark.parametrize(
@@ -51,7 +51,7 @@ def test_missing_or_stale_pi_status_is_refused():
     assert "cannot verify" in allowed(status_age=None)
     assert "cannot verify" in allowed(status_age=LEASE + 0.01)
     assert "cannot verify" in allowed(status_age=-0.1)
-    assert allowed(status_age=LEASE) == ""
+    assert not allowed(status_age=LEASE)
 
 
 def test_running_script_is_refused_even_when_safe():

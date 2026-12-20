@@ -23,7 +23,7 @@ from catbot_description import (
 
 def test_finite_number_accepts_int_and_float():
     assert finite_number(2, "x") == 2
-    assert finite_number(0.5, "x", positive=True) == 0.5
+    assert finite_number(0.5, "x", positive=True) == pytest.approx(0.5, rel=0, abs=0)
 
 
 @pytest.mark.parametrize("value", [True, "1", None, math.inf, math.nan])

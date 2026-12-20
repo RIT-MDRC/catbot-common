@@ -39,5 +39,5 @@ def test_manual_rejects_outside_limits_and_supports_independent_clients_and_axes
     request(gate)
     request(gate, client="second", position=-10.0)
     request(gate, axis="fra")
-    assert gate.targets["flk"].position == -10.0
-    assert gate.targets["fra"].position == 10.0
+    assert gate.targets["flk"].position == pytest.approx(-10.0, rel=0, abs=0)
+    assert gate.targets["fra"].position == pytest.approx(10.0, rel=0, abs=0)

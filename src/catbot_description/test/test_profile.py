@@ -316,7 +316,7 @@ def test_model_references_resolve_without_defaults(design):
         model={"lower_length_m": 0.265, "foot_offset_m": {"ref": "lower_length_m"}},
     )
     profile = load_profile(design)
-    assert profile["model"]["foot_offset_m"] == 0.265
+    assert profile["model"]["foot_offset_m"] == pytest.approx(0.265, rel=0, abs=0)
     assert design["model"]["foot_offset_m"] == {"ref": "lower_length_m"}
     design["model"]["lower_length_m"] = {"ref": "foot_offset_m"}
     with pytest.raises(ValueError, match="cyclic"):

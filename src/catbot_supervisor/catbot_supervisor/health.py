@@ -17,6 +17,21 @@ class PiHealth:
         self.process_previous = None
         self.ticks_per_second = os.sysconf("SC_CLK_TCK")
 
+    def _cpu_counters(self):
+        return [
+            int(v)
+            for v in (self.proc / "stat").read_text().splitlines()[0].split()[1:9]
+        ]
+
+    def _update_cpu(self, result):
+        counters = self._cpu_counters()
+        total, idle = sum(counters), counters[3] + counters[4]
+        if self.previous is not None:
+            dt, di = total - self.previous[0], idle - self.previous[1]
+            if dt > 0 and di >= 0:
+                result["system_cpu_headroom_percent"] = 100.0 * di / dt
+        self.previous = total, idle
+
     def sample(self, now):
         result = {
             "sample_monotonic_seconds": now,
@@ -33,16 +48,7 @@ class PiHealth:
             "errors": [],
         }
         try:
-            counters = [
-                int(v)
-                for v in (self.proc / "stat").read_text().splitlines()[0].split()[1:9]
-            ]
-            total, idle = sum(counters), counters[3] + counters[4]
-            if self.previous is not None:
-                dt, di = total - self.previous[0], idle - self.previous[1]
-                if dt > 0 and di >= 0:
-                    result["system_cpu_headroom_percent"] = 100.0 * di / dt
-            self.previous = total, idle
+            self._update_cpu(result)
         except (OSError, ValueError, IndexError) as error:
             result["errors"].append(f"cpu: {error}")
         try:
