@@ -8,6 +8,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
@@ -19,6 +21,18 @@ jobs:
         run: uv run --locked --group dev ruff format --check .
       - name: Inline-suppression ban
         run: uv run --locked --group dev python scripts/check_suppressions.py
+      - name: ty check
+        run: uv run --locked --group dev ty check
+      - name: ty baseline must not grow
+        run: |
+          base_ref="${{ github.base_ref || 'dev' }}"
+          git show "$(git merge-base HEAD "origin/$base_ref")":ty-baseline.json > /tmp/ty-baseline-base.json 2>/dev/null || rm -f /tmp/ty-baseline-base.json
+          uv run --locked --group dev python scripts/check_ty_baseline.py ty-baseline.json /tmp/ty-baseline-base.json
+      - name: Import contracts
+        run: PYTHONPATH=src/catbot_description:src/catbot_supervisor uv run --locked --group dev lint-imports
+      - name: No adafruit_ imports in common packages
+        run: |
+          ! grep -rnE '^\s*(from|import)\s+adafruit_' src/catbot_description/catbot_description src/catbot_supervisor/catbot_supervisor
   unit:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
