@@ -4,7 +4,7 @@ extend-exclude = ["external"]
 preview = true
 
 [lint]
-select = ["I", "UP", "RUF", "B", "BLE", "S", "TRY", "DTZ", "LOG", "G", "E", "W", "F", "SIM", "RET", "PIE", "C4", "ISC", "ICN", "PERF", "FURB", "A", "N", "PLC", "PLW", "SLF", "ERA", "TD", "line-contains-fixme", "line-contains-xxx", "line-contains-hack", "T20", "PTH", "TC", "RSE", "PT", "magic-value-comparison", "too-many-nested-blocks", "too-many-return-statements", "too-many-branches", "too-many-arguments", "too-many-statements", "too-many-positional-arguments"]
+select = ["I", "UP", "RUF", "B", "BLE", "S", "TRY", "DTZ", "LOG", "G", "E", "W", "F", "SIM", "RET", "PIE", "C4", "ISC", "ICN", "PERF", "FURB", "A", "N", "PLC", "PLW", "SLF", "ERA", "TD", "line-contains-fixme", "line-contains-xxx", "line-contains-hack", "T20", "PTH", "TC", "RSE", "PT", "magic-value-comparison", "too-many-nested-blocks", "too-many-return-statements", "too-many-branches", "too-many-arguments", "too-many-statements", "too-many-positional-arguments", "unnecessary-multiline-docstring", "blank-line-before-function", "blank-line-after-function", "incorrect-blank-line-after-class", "under-indentation", "over-indentation", "surrounding-whitespace", "blank-line-before-class", "multi-line-summary-first-line"]
 ignore = ["raise-vanilla-args", "suspicious-subprocess-import"]
 
 [lint.per-file-ignores]
