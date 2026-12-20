@@ -13,11 +13,13 @@ import os
 from enum import IntEnum
 from pathlib import Path
 
+from .validation import JsonObject
+
 PROTOCOL_VALUE_MAX = 255
 CAN_COMMAND_BITS_MAX = 10
 
 
-def load_protocol(path):
+def load_protocol(path: str | Path) -> JsonObject:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     for group in ("MotorState", "ControlMode", "InputMode"):
         values = list(data[group].values())
