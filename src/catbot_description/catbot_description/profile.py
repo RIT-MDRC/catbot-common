@@ -5,10 +5,8 @@ import hashlib
 import json
 import math
 import os
-from collections.abc import Collection
 from pathlib import Path
 
-from .validation import JsonObject
 from .validation import finite_number as _number
 
 SCHEMA_VERSION_GEOMETRY = 2
@@ -24,7 +22,7 @@ ACTION_NAMES = tuple(
 )
 
 
-def default_mapping_path() -> Path:
+def default_mapping_path():
     """The bundled legacy actuator mapping shared by policy and Pi gate.
 
     Owned here (not by catbot_policy, which lives in catbot-orin) so the
@@ -33,14 +31,14 @@ def default_mapping_path() -> Path:
     return Path(__file__).with_name("default_mapping.json")
 
 
-def default_profile_path() -> Path:
+def default_profile_path():
     """A deployed Orin-owned profile; Catbot has no hardware defaults."""
     return Path(
         os.environ.get("CATBOT_ROBOT_PROFILE", "~/.config/catbot/robot.json")
     ).expanduser()
 
 
-def validate_actuator_names(names: object) -> None:
+def validate_actuator_names(names):
     """Validate the ordered logical actuator roster shared by mapping consumers."""
     if (
         not isinstance(names, list)
@@ -51,7 +49,7 @@ def validate_actuator_names(names: object) -> None:
         raise ValueError("Mapping must contain 12 unique actuator names")
 
 
-def validate_joint_mapping(sign: float, offset: float, low: float, high: float) -> None:
+def validate_joint_mapping(sign, offset, low, high):
     """Validate one logical-degree mapping, independent of its file format."""
     for value in (sign, offset, low, high):
         _number(value, "Joint mapping")
@@ -61,7 +59,7 @@ def validate_joint_mapping(sign: float, offset: float, low: float, high: float) 
         raise ValueError("Mapping minimum must be below maximum")
 
 
-def validate_mapping(data: JsonObject) -> None:
+def validate_mapping(data):
     """Validate legacy and projected mappings using the profile's invariants."""
     validate_actuator_names(data["actuator_names"])
     columns = []
@@ -74,34 +72,31 @@ def validate_mapping(data: JsonObject) -> None:
         validate_joint_mapping(*values)
 
 
-def _keys(value: object, expected: Collection[str], name: str) -> None:
+def _keys(value, expected, name):
     if not isinstance(value, dict) or value.keys() != set(expected):
         raise ValueError(f"Invalid {name} fields; expected {sorted(expected)}")
 
 
-def _vector(value: object, size: int, name: str) -> list[float]:
+def _vector(value, size, name):
     if not isinstance(value, list) or len(value) != size:
         raise ValueError(f"{name} must contain {size} numbers")
     return [_number(v, name) for v in value]
 
 
-def _merge(base: JsonObject, overlay: JsonObject) -> None:
+def _merge(base, overlay):
     """Calibration may change known fields only; arrays replace atomically."""
     if not isinstance(overlay, dict):
         raise TypeError("Calibration must be an object")
     for key, value in overlay.items():
         if key not in base:
             raise ValueError(f"Unknown calibration field: {key}")
-        base_value = base[key]
-        if isinstance(base_value, dict):
-            if not isinstance(value, dict):
-                raise TypeError("Calibration must be an object")
-            _merge(base_value, value)
+        if isinstance(base[key], dict):
+            _merge(base[key], value)
         else:
             base[key] = copy.deepcopy(value)
 
 
-def _read(source: str | Path | JsonObject) -> JsonObject:
+def _read(source):
     return (
         copy.deepcopy(source)
         if isinstance(source, dict)
@@ -109,10 +104,7 @@ def _read(source: str | Path | JsonObject) -> JsonObject:
     )
 
 
-def load_profile(
-    source: str | Path | JsonObject | None = None,
-    calibration: str | Path | JsonObject | None = None,
-) -> JsonObject:
+def load_profile(source=None, calibration=None):
     """Read a profile or resolved object, apply calibration, and validate it."""
     try:
         return _load_profile(source, calibration)
@@ -120,10 +112,7 @@ def load_profile(
         raise ValueError("Malformed hardware profile") from error
 
 
-def _load_profile(
-    source: str | Path | JsonObject | None = None,
-    calibration: str | Path | JsonObject | None = None,
-) -> JsonObject:
+def _load_profile(source=None, calibration=None):
     data = _read(default_profile_path() if source in (None, "", "default") else source)
     for joint in data.get("joints", {}).values():
         joint.setdefault("screw_zero_offset_cm", None)
@@ -136,9 +125,7 @@ def _load_profile(
     return data
 
 
-def _apply_calibration(
-    data: JsonObject, calibration: str | Path | JsonObject | None
-) -> None:
+def _apply_calibration(data, calibration):
     if not calibration:
         return
     overlay = _read(calibration)
@@ -154,7 +141,7 @@ def _apply_calibration(
     _merge(data, overlay)
 
 
-def _validate_profile_header(data: JsonObject) -> None:
+def _validate_profile_header(data):
     _keys(
         data,
         {"schema_version", "name", "joints", "transmissions", "sensors"}
@@ -191,7 +178,7 @@ def _validate_profile_header(data: JsonObject) -> None:
         raise ValueError("Profile name is required")
 
 
-def _validate_transmissions(data: JsonObject) -> None:
+def _validate_transmissions(data):
     if not isinstance(data["transmissions"], dict) or not data["transmissions"]:
         raise ValueError("Transmissions are required")
     for name, transmission in data["transmissions"].items():
@@ -233,7 +220,7 @@ def _validate_transmissions(data: JsonObject) -> None:
             _number(transmission["motor_turns_per_actuator_turn"], name, positive=True)
 
 
-def _validate_joints(data: JsonObject) -> None:
+def _validate_joints(data):
     validate_actuator_names(
         [joint["actuator_name"] for joint in data["joints"].values()]
     )
@@ -285,7 +272,7 @@ def _validate_joints(data: JsonObject) -> None:
         axes.add(axis)
 
 
-def _validate_sensors(data: JsonObject) -> None:
+def _validate_sensors(data):
     _keys(
         data["sensors"],
         {
@@ -308,13 +295,13 @@ def _validate_sensors(data: JsonObject) -> None:
         raise ValueError("imu_includes_gravity must be boolean")
 
 
-def _finite_model_data(value: object) -> None:
+def _finite_model_data(value):
     """The pinned renderer owns the complete model schema; never fill defaults."""
     if not isinstance(value, dict) or not value:
         raise ValueError("A complete model configuration is required")
     active = set()
 
-    def resolve(key: str) -> object:
+    def resolve(key):
         item = value[key]
         if isinstance(item, dict):
             if (
@@ -343,7 +330,7 @@ def _finite_model_data(value: object) -> None:
             _number(item, key)
 
 
-def _validate_world(world: object) -> None:
+def _validate_world(world):
     allowed = {
         "timestep_seconds",
         "gravity_mps2",
@@ -363,7 +350,7 @@ def _validate_world(world: object) -> None:
             raise ValueError("Ground dimensions must be positive")
 
 
-def _validate_geometry(geometry: object) -> None:
+def _validate_geometry(geometry):
     required = {"upper_length_m", "lower_length_m"}
     positive = required | {
         "torso_mass_kg",
@@ -392,14 +379,14 @@ def _validate_geometry(geometry: object) -> None:
         raise ValueError("Front hips must be ahead of rear hips")
 
 
-def _quantity(value: object, unit: str, name: str) -> None:
+def _quantity(value, unit, name):
     _keys(value, {"value", "unit"}, name)
     if value["unit"] != unit:
         raise ValueError(f"{name} requires {unit}")
     _number(value["value"], name, positive=True)
 
 
-def _validate_linkage(link: JsonObject) -> None:
+def _validate_linkage(link):
     _keys(
         link,
         {"L1", "L2", "A", "B", "ballscrew_travel_per_motor_turn", "x_offset"},
@@ -407,21 +394,18 @@ def _validate_linkage(link: JsonObject) -> None:
     )
     for name in ("L1", "L2", "A", "B"):
         _number(link[name], name, positive=name in ("L1", "L2"))
-    if _number(link["B"], "B") < 0:
+    if link["B"] < 0:
         raise ValueError("Linkage B must be nonnegative")
     pitch = link["ballscrew_travel_per_motor_turn"]
     _quantity(pitch, "millimeters", "ballscrew_travel_per_motor_turn")
     offset = link["x_offset"]
     _keys(offset, {"value", "unit"}, "x_offset")
-    if not isinstance(offset, dict) or offset["unit"] != "centimeters":
+    if offset["unit"] != "centimeters":
         raise ValueError("x_offset requires centimeters")
     _number(offset["value"], "x_offset")
 
 
-def _reachable(link: JsonObject, low: float, high: float) -> None:
-    l1 = _number(link["L1"], "L1", positive=True)
-    l2 = _number(link["L2"], "L2", positive=True)
-    b = _number(link["B"], "B")
+def _reachable(link, low, high):
     # Check extrema across the whole interval, including interior multiples of pi.
     angles = [math.radians(low), math.radians(high)]
     if high - low >= FULL_TURN_DEGREES:
@@ -433,26 +417,32 @@ def _reachable(link: JsonObject, low: float, high: float) -> None:
                 math.ceil(angles[0] / math.pi), math.floor(angles[1] / math.pi) + 1
             )
         ]
-    if any(abs(b - l1 * math.cos(a)) >= l2 for a in angles):
+    if any(abs(link["B"] - link["L1"] * math.cos(a)) >= link["L2"] for a in angles):
         raise ValueError("Unreachable or singular linkage within joint limits")
     # The inverse used for measured feedback selects one assembly branch.
     for degrees in (low, high):
         angle = math.radians(degrees)
-        vertical = b - l1 * math.cos(angle)
-        root = math.sqrt(l2**2 - vertical**2)
-        slope = -l1 * math.cos(angle) - vertical * l1 * math.sin(angle) / root
-        if abs(slope) < 1e-9 * max(1, l1):
+        vertical = link["B"] - link["L1"] * math.cos(angle)
+        root = math.sqrt(link["L2"] ** 2 - vertical**2)
+        slope = (
+            -link["L1"] * math.cos(angle)
+            - vertical * link["L1"] * math.sin(angle) / root
+        )
+        if abs(slope) < 1e-9 * max(1, link["L1"]):
             raise ValueError("Singular knee linkage at joint limit")
-        horizontal = -l1 * math.sin(angle) + root
-        distance = math.hypot(horizontal, b)
+        horizontal = -link["L1"] * math.sin(angle) + root
+        distance = math.hypot(horizontal, link["B"])
         if not distance or not math.isfinite(distance):
             raise ValueError("Invalid knee linkage assembly")
-        cosine = (l1**2 + distance**2 - l2**2) / (2 * l1 * distance)
+        cosine = (link["L1"] ** 2 + distance**2 - link["L2"] ** 2) / (
+            2 * link["L1"] * distance
+        )
         if not math.isfinite(cosine) or abs(cosine) > 1 + 1e-10:
             raise ValueError("Unreachable knee linkage assembly")
         recovered = (
             math.degrees(
-                math.atan2(b, horizontal) + math.acos(max(-1.0, min(1.0, cosine)))
+                math.atan2(link["B"], horizontal)
+                + math.acos(max(-1.0, min(1.0, cosine)))
             )
             - 90
         )
@@ -460,7 +450,7 @@ def _reachable(link: JsonObject, low: float, high: float) -> None:
             raise ValueError("Joint limits exceed the invertible knee linkage range")
 
 
-def profile_hash(profile: JsonObject) -> str:
+def profile_hash(profile):
     return hashlib.sha256(
         json.dumps(
             profile, sort_keys=True, separators=(",", ":"), allow_nan=False
@@ -468,7 +458,7 @@ def profile_hash(profile: JsonObject) -> str:
     ).hexdigest()
 
 
-def to_mapping(profile: JsonObject) -> JsonObject:
+def to_mapping(profile):
     joints = [profile["joints"][name] for name in ACTION_NAMES]
     return {
         "actuator_names": [j["actuator_name"] for j in joints],
@@ -479,9 +469,7 @@ def to_mapping(profile: JsonObject) -> JsonObject:
     }
 
 
-def resolve_profile(
-    profile: str = "", calibration: str = "", resolved: str = ""
-) -> JsonObject:
+def resolve_profile(profile="", calibration="", resolved=""):
     if resolved:
         if profile or calibration:
             raise ValueError(
@@ -491,12 +479,7 @@ def resolve_profile(
     return load_profile(profile, calibration)
 
 
-def resolve_mapping(
-    mapping_file: str = "",
-    profile: str = "",
-    calibration: str = "",
-    resolved: str = "",
-) -> tuple[JsonObject, JsonObject | None]:
+def resolve_mapping(mapping_file="", profile="", calibration="", resolved=""):
     if mapping_file:
         if profile or calibration or resolved:
             raise ValueError("Legacy mapping_file cannot override a robot profile")
@@ -505,7 +488,7 @@ def resolve_mapping(
     return to_mapping(description), description
 
 
-def foundation_config(config: JsonObject, profile: JsonObject) -> JsonObject:
+def foundation_config(config, profile):
     """Project profile data into registered Foundation parsers, preserving order."""
     result = copy.deepcopy(profile.get("foundation", {}))
     if (config.keys() - {"robot_profile"}) & result.keys():

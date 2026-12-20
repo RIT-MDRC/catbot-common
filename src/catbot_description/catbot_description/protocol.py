@@ -13,13 +13,11 @@ import os
 from enum import IntEnum
 from pathlib import Path
 
-from .validation import JsonObject
-
 PROTOCOL_VALUE_MAX = 255
 CAN_COMMAND_BITS_MAX = 10
 
 
-def load_protocol(path: str | Path) -> JsonObject:
+def load_protocol(path):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     for group in ("MotorState", "ControlMode", "InputMode"):
         values = list(data[group].values())
@@ -56,68 +54,46 @@ PROTOCOL_FILE = Path(
     or Path(__file__).with_name("hardware_protocol.json")
 ).expanduser()
 PROTOCOL = load_protocol(PROTOCOL_FILE)
-
-
-def _protocol_int(group: str, name: str) -> int:
-    """One validated protocol value; load_protocol already checked it."""
-    values = PROTOCOL[group]
-    if isinstance(values, dict):
-        value = values.get(name)
-        if type(value) is int:
-            return value
-    raise ValueError(f"Invalid or duplicate protocol values in {group}")
-
-
-def _protocol_setting(name: str) -> int:
-    value = PROTOCOL[name]
-    if type(value) is int:
-        return value
-    raise ValueError("Invalid CAN command layout")
-
-
-COMMAND_BITS = _protocol_setting("can_command_bits")
+COMMAND_BITS = PROTOCOL["can_command_bits"]
 COMMAND_MASK = (1 << COMMAND_BITS) - 1
-HEARTBEAT_COMMAND = _protocol_setting("heartbeat_command")
-_dbc_file = PROTOCOL.get("dbc_file")
-DBC_FILE = _dbc_file if isinstance(_dbc_file, str) else None
+HEARTBEAT_COMMAND = PROTOCOL["heartbeat_command"]
+DBC_FILE = PROTOCOL.get("dbc_file")
 
 
 class MotorState(IntEnum):
-    UNDEFINED = _protocol_int("MotorState", "UNDEFINED")
-    IDLE = _protocol_int("MotorState", "IDLE")
-    STARTUP_SEQUENCE = _protocol_int("MotorState", "STARTUP_SEQUENCE")
-    FULL_CALIBRATION_SEQUENCE = _protocol_int("MotorState", "FULL_CALIBRATION_SEQUENCE")
-    MOTOR_CALIBRATION = _protocol_int("MotorState", "MOTOR_CALIBRATION")
-    ENCODER_INDEX_SEARCH = _protocol_int("MotorState", "ENCODER_INDEX_SEARCH")
-    ENCODER_OFFSET_CALIBRATION = _protocol_int(
-        "MotorState", "ENCODER_OFFSET_CALIBRATION"
-    )
-    CLOSED_LOOP_CONTROL = _protocol_int("MotorState", "CLOSED_LOOP_CONTROL")
-    LOCKIN_SPIN = _protocol_int("MotorState", "LOCKIN_SPIN")
-    ENCODER_DIR_FIND = _protocol_int("MotorState", "ENCODER_DIR_FIND")
-    HOMING = _protocol_int("MotorState", "HOMING")
-    ENCODER_HALL_POLARITY_CALIBRATION = _protocol_int(
-        "MotorState", "ENCODER_HALL_POLARITY_CALIBRATION"
-    )
-    ENCODER_HALL_PHASE_CALIBRATION = _protocol_int(
-        "MotorState", "ENCODER_HALL_PHASE_CALIBRATION"
-    )
+    UNDEFINED = PROTOCOL["MotorState"]["UNDEFINED"]
+    IDLE = PROTOCOL["MotorState"]["IDLE"]
+    STARTUP_SEQUENCE = PROTOCOL["MotorState"]["STARTUP_SEQUENCE"]
+    FULL_CALIBRATION_SEQUENCE = PROTOCOL["MotorState"]["FULL_CALIBRATION_SEQUENCE"]
+    MOTOR_CALIBRATION = PROTOCOL["MotorState"]["MOTOR_CALIBRATION"]
+    ENCODER_INDEX_SEARCH = PROTOCOL["MotorState"]["ENCODER_INDEX_SEARCH"]
+    ENCODER_OFFSET_CALIBRATION = PROTOCOL["MotorState"]["ENCODER_OFFSET_CALIBRATION"]
+    CLOSED_LOOP_CONTROL = PROTOCOL["MotorState"]["CLOSED_LOOP_CONTROL"]
+    LOCKIN_SPIN = PROTOCOL["MotorState"]["LOCKIN_SPIN"]
+    ENCODER_DIR_FIND = PROTOCOL["MotorState"]["ENCODER_DIR_FIND"]
+    HOMING = PROTOCOL["MotorState"]["HOMING"]
+    ENCODER_HALL_POLARITY_CALIBRATION = PROTOCOL["MotorState"][
+        "ENCODER_HALL_POLARITY_CALIBRATION"
+    ]
+    ENCODER_HALL_PHASE_CALIBRATION = PROTOCOL["MotorState"][
+        "ENCODER_HALL_PHASE_CALIBRATION"
+    ]
 
 
 class InputMode(IntEnum):
-    INACTIVE = _protocol_int("InputMode", "INACTIVE")
-    PASSTHROUGH = _protocol_int("InputMode", "PASSTHROUGH")
-    VEL_RAMP = _protocol_int("InputMode", "VEL_RAMP")
-    POS_FILTER = _protocol_int("InputMode", "POS_FILTER")
-    MIX_CHANNELS = _protocol_int("InputMode", "MIX_CHANNELS")
-    TRAP_TRAJ = _protocol_int("InputMode", "TRAP_TRAJ")
-    TORQUE_RAMP = _protocol_int("InputMode", "TORQUE_RAMP")
-    MIRROR = _protocol_int("InputMode", "MIRROR")
-    TUNING = _protocol_int("InputMode", "TUNING")
+    INACTIVE = PROTOCOL["InputMode"]["INACTIVE"]
+    PASSTHROUGH = PROTOCOL["InputMode"]["PASSTHROUGH"]
+    VEL_RAMP = PROTOCOL["InputMode"]["VEL_RAMP"]
+    POS_FILTER = PROTOCOL["InputMode"]["POS_FILTER"]
+    MIX_CHANNELS = PROTOCOL["InputMode"]["MIX_CHANNELS"]
+    TRAP_TRAJ = PROTOCOL["InputMode"]["TRAP_TRAJ"]
+    TORQUE_RAMP = PROTOCOL["InputMode"]["TORQUE_RAMP"]
+    MIRROR = PROTOCOL["InputMode"]["MIRROR"]
+    TUNING = PROTOCOL["InputMode"]["TUNING"]
 
 
 class ControlMode(IntEnum):
-    VOLTAGE_CONTROL = _protocol_int("ControlMode", "VOLTAGE_CONTROL")
-    TORQUE_CONTROL = _protocol_int("ControlMode", "TORQUE_CONTROL")
-    VELOCITY_CONTROL = _protocol_int("ControlMode", "VELOCITY_CONTROL")
-    POSITION_CONTROL = _protocol_int("ControlMode", "POSITION_CONTROL")
+    VOLTAGE_CONTROL = PROTOCOL["ControlMode"]["VOLTAGE_CONTROL"]
+    TORQUE_CONTROL = PROTOCOL["ControlMode"]["TORQUE_CONTROL"]
+    VELOCITY_CONTROL = PROTOCOL["ControlMode"]["VELOCITY_CONTROL"]
+    POSITION_CONTROL = PROTOCOL["ControlMode"]["POSITION_CONTROL"]
