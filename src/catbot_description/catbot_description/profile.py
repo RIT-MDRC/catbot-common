@@ -74,6 +74,19 @@ def validate_joint_mapping(sign: float, offset: float, low: float, high: float) 
 
 def validate_mapping(data: Mapping[str, object]) -> None:
     """Validate legacy and projected mappings using the profile's invariants."""
+    missing = [
+        key
+        for key in (
+            "actuator_names",
+            "signs",
+            "offsets_degrees",
+            "minimum_degrees",
+            "maximum_degrees",
+        )
+        if key not in data
+    ]
+    if missing:
+        raise ValueError(f"Mapping is missing fields: {', '.join(missing)}")
     validate_actuator_names(data["actuator_names"])
     columns = []
     for key in ("signs", "offsets_degrees", "minimum_degrees", "maximum_degrees"):
