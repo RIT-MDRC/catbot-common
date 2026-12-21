@@ -274,6 +274,18 @@ def test_legacy_mapping_is_explicit_and_cannot_compete_with_profile(tmp_path, de
         foundation_config({"can_bus": {}}, load_profile(design))
 
 
+def test_legacy_mapping_resolves_to_the_mapping_shape(tmp_path, design):
+    data = to_mapping(load_profile(design))
+    path = tmp_path / "mapping.json"
+    path.write_text(json.dumps({**data, "extra": 1}))
+    mapping, profile = resolve_mapping(str(path))
+    assert profile is None
+    assert mapping == data
+    path.write_text(json.dumps({**data, "signs": [0] * 12}))
+    with pytest.raises(ValueError, match="Mapping signs must be"):
+        resolve_mapping(str(path))
+
+
 def test_no_implicit_robot_is_defined_by_catbot(monkeypatch, tmp_path):
     monkeypatch.setenv("CATBOT_ROBOT_PROFILE", str(tmp_path / "not-deployed.json"))
     with pytest.raises(FileNotFoundError):

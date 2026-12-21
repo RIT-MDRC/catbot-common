@@ -6,7 +6,7 @@ import signal
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
 # Stop escalation: SIGINT, then SIGTERM after this, then SIGKILL after that.
 SIGTERM_AFTER = 3.0
@@ -17,7 +17,7 @@ STOP_ESCALATION_TIMEOUT = SIGTERM_AFTER + SIGKILL_AFTER
 class Jobs:
     def __init__(
         self,
-        commands: Mapping[str, list[str]],
+        commands: dict[str, list[str]],
         before_start: Callable[[str], None] | None = None,
     ) -> None:
         for name, command in commands.items():

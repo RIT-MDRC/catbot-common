@@ -2,6 +2,7 @@
 
 from .profile import (
     ACTION_NAMES,
+    MappingData,
     default_mapping_path,
     default_profile_path,
     foundation_config,
@@ -27,6 +28,7 @@ __all__ = [
     "COMMAND_TIMEOUT_SECONDS",
     "HEARTBEAT_TIMEOUT_SECONDS",
     "PI_LEASE_TIMEOUT_SECONDS",
+    "MappingData",
     "default_mapping_path",
     "default_profile_path",
     "finite_number",
