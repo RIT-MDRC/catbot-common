@@ -5,10 +5,11 @@ import hashlib
 import json
 import math
 import os
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from pathlib import Path
+from typing import TypedDict
 
-from .validation import JsonObject, json_list, json_object, json_string
+from .validation import JsonObject, finite_values, json_list, json_object, json_string
 from .validation import finite_number as _number
 
 SCHEMA_VERSION_GEOMETRY = 2
@@ -22,6 +23,16 @@ ACTION_NAMES = tuple(
     for leg in ("fl", "fr", "rl", "rr")
     for joint in ("hip_abduction", "hip_flexion", "knee")
 )
+
+
+class MappingData(TypedDict):
+    """Actuator mapping lists produced by to_mapping and resolve_mapping."""
+
+    actuator_names: list[str]
+    signs: list[float]
+    offsets_degrees: list[float]
+    minimum_degrees: list[float]
+    maximum_degrees: list[float]
 
 
 def default_mapping_path() -> Path:
@@ -61,8 +72,21 @@ def validate_joint_mapping(sign: float, offset: float, low: float, high: float) 
         raise ValueError("Mapping minimum must be below maximum")
 
 
-def validate_mapping(data: JsonObject) -> None:
+def validate_mapping(data: Mapping[str, object]) -> None:
     """Validate legacy and projected mappings using the profile's invariants."""
+    missing = [
+        key
+        for key in (
+            "actuator_names",
+            "signs",
+            "offsets_degrees",
+            "minimum_degrees",
+            "maximum_degrees",
+        )
+        if key not in data
+    ]
+    if missing:
+        raise ValueError(f"Mapping is missing fields: {', '.join(missing)}")
     validate_actuator_names(data["actuator_names"])
     columns = []
     for key in ("signs", "offsets_degrees", "minimum_degrees", "maximum_degrees"):
@@ -72,6 +96,26 @@ def validate_mapping(data: JsonObject) -> None:
         columns.append(values)
     for values in zip(*columns, strict=True):
         validate_joint_mapping(*values)
+
+
+def _mapping_data(data: Mapping[str, object]) -> MappingData:
+    validate_mapping(data)
+    return {
+        "actuator_names": [
+            json_string(name, "actuator_names")
+            for name in json_list(data["actuator_names"], "actuator_names")
+        ],
+        "signs": finite_values(data["signs"], len(ACTION_NAMES), "signs"),
+        "offsets_degrees": finite_values(
+            data["offsets_degrees"], len(ACTION_NAMES), "offsets_degrees"
+        ),
+        "minimum_degrees": finite_values(
+            data["minimum_degrees"], len(ACTION_NAMES), "minimum_degrees"
+        ),
+        "maximum_degrees": finite_values(
+            data["maximum_degrees"], len(ACTION_NAMES), "maximum_degrees"
+        ),
+    }
 
 
 def _keys(value: object, expected: Collection[str], name: str) -> JsonObject:
@@ -488,16 +532,20 @@ def profile_hash(profile: JsonObject) -> str:
     ).hexdigest()
 
 
-def to_mapping(profile: JsonObject) -> JsonObject:
+def to_mapping(profile: JsonObject) -> MappingData:
     profile_joints = json_object(profile["joints"], "joints")
     joints = [json_object(profile_joints[name], "joints") for name in ACTION_NAMES]
     limits = [json_list(joint["limits_deg"], "limits_deg") for joint in joints]
     return {
-        "actuator_names": [j["actuator_name"] for j in joints],
-        "signs": [j["model_sign"] for j in joints],
-        "offsets_degrees": [j["model_offset_deg"] for j in joints],
-        "minimum_degrees": [limit[0] for limit in limits],
-        "maximum_degrees": [limit[1] for limit in limits],
+        "actuator_names": [
+            json_string(joint["actuator_name"], "actuator_name") for joint in joints
+        ],
+        "signs": [_number(joint["model_sign"], "Joint mapping") for joint in joints],
+        "offsets_degrees": [
+            _number(joint["model_offset_deg"], "Joint mapping") for joint in joints
+        ],
+        "minimum_degrees": [_number(limit[0], "Joint mapping") for limit in limits],
+        "maximum_degrees": [_number(limit[1], "Joint mapping") for limit in limits],
     }
 
 
@@ -518,11 +566,11 @@ def resolve_mapping(
     profile: str = "",
     calibration: str = "",
     resolved: str = "",
-) -> tuple[JsonObject, JsonObject | None]:
+) -> tuple[MappingData, JsonObject | None]:
     if mapping_file:
         if profile or calibration or resolved:
             raise ValueError("Legacy mapping_file cannot override a robot profile")
-        return _read(mapping_file), None
+        return _mapping_data(_read(mapping_file)), None
     description = resolve_profile(profile, calibration, resolved)
     return to_mapping(description), description
 

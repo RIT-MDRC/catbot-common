@@ -34,6 +34,19 @@ def test_only_registered_jobs_start_and_repeated_start_is_idempotent(monkeypatch
     )
 
 
+def test_assigned_command_replaces_the_registered_argv(monkeypatch):
+    child = Mock(pid=123)
+    child.poll.return_value = None
+    spawn = Mock(return_value=child)
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    jobs = Jobs({"policy": ["policy"]})
+    jobs.commands["policy"] = ["policy", "--flag"]
+    jobs.start("policy")
+    spawn.assert_called_once_with(
+        ["policy", "--flag"], start_new_session=True, stdin=subprocess.DEVNULL
+    )
+
+
 def test_stop_escalates_and_cleans_descendants_after_leader_exit(monkeypatch):
     child = Mock(pid=123)
     child.poll.return_value = None
