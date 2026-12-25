@@ -3,6 +3,7 @@ name = "catbot_description"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
+license = "MIT"
 publish = false
 
 [dependencies]

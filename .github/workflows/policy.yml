@@ -91,3 +91,26 @@ jobs:
           cargo test --workspace --locked
           RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
           cargo build --workspace --release --locked
+  rust-dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2
+        with:
+          tool: cargo-deny@0.22.3
+      - name: Check locked advisories, licenses, bans and sources
+        working-directory: rust
+        run: cargo deny --locked check --config deny.toml advisories licenses bans sources
+      - name: Prove a forbidden dependency fails the check
+        working-directory: rust
+        run: |
+          control="$RUNNER_TEMP/forbidden.toml"
+          printf '[bans]\ndeny = [{ name = "serde_json" }]\n' > "$control"
+          if cargo deny --locked check --config "$control" bans > "$RUNNER_TEMP/control.log" 2>&1; then
+            echo "The deliberately forbidden dependency passed"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/control.log"
+          grep -F 'serde_json' "$RUNNER_TEMP/control.log"
+          grep -F 'banned' "$RUNNER_TEMP/control.log"
