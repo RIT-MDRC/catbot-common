@@ -29,6 +29,8 @@ Do not panic on control errors. An unexpected panic terminates the worker,
 invalidates readiness and requires supervised recovery before forwarding.
 Hardware fail-safe behavior must be verified separately.
 
+CI denies warnings from both clippy::all and clippy::pedantic. Nursery-only
+lints stay off until promoted or individually reviewed.
 Workspace lints forbid unsafe and unchecked results. No inline exemptions.
 Review generated ROS code separately. Use named units and thresholds,
 snake_case functions, PascalCase types, small modules by responsibility,

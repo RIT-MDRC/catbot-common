@@ -7,17 +7,28 @@ pub const DEFAULT_PROTOCOL: &str =
     include_str!("../../../src/catbot_description/catbot_description/hardware_protocol.json");
 
 macro_rules! group {
- ($kind:ident,$($name:ident => $wire:literal),+) => {
- #[derive(Clone,Copy,Debug,PartialEq,Eq)]
- pub enum $kind { $($name),+ }
- impl $kind {
- pub const ALL:&[Self]=&[$(Self::$name),+];
- pub fn name(self)->&'static str {match self {$(Self::$name=>$wire),+}}
- pub fn code(self,protocol:&Value)->Result<u8>{
- protocol[stringify!($kind)][self.name()].as_u64().and_then(|n|u8::try_from(n).ok()).ok_or_else(||invalid(stringify!($kind)))
- }
- }
- };
+    ($kind:ident, $($name:ident => $wire:literal),+) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum $kind { $($name),+ }
+
+        impl $kind {
+            pub const ALL: &[Self] = &[$(Self::$name),+];
+
+            #[must_use]
+            pub fn name(self) -> &'static str {
+                match self { $(Self::$name => $wire),+ }
+            }
+
+            /// # Errors
+            /// Returns an error if the selected firmware has no byte code for this variant.
+            pub fn code(self, protocol: &Value) -> Result<u8> {
+                protocol[stringify!($kind)][self.name()]
+                    .as_u64()
+                    .and_then(|n| u8::try_from(n).ok())
+                    .ok_or_else(|| invalid(stringify!($kind)))
+            }
+        }
+    };
 }
 group!(MotorState,
     Undefined => "UNDEFINED",
@@ -52,6 +63,8 @@ group!(ControlMode,
     PositionControl => "POSITION_CONTROL"
 );
 
+/// # Errors
+/// Rejects non-unique byte codes or an invalid CAN command layout.
 pub fn validate_protocol(data: &Value) -> Result<u64> {
     for group in ["MotorState", "ControlMode", "InputMode"] {
         let entries = object(&data[group], group)?;
@@ -76,6 +89,8 @@ pub fn validate_protocol(data: &Value) -> Result<u64> {
     )?;
     Ok((1 << bits) - 1)
 }
+/// # Errors
+/// Fails for unreadable or invalid protocol data or a missing configured DBC file.
 pub fn load_protocol(path: &Path) -> Result<Value> {
     let path = expand(path);
     let mut data = read(&path)?;

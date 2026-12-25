@@ -18,6 +18,8 @@ fn overlay(base: &mut Value, patch: &Value) -> Result<()> {
     Ok(())
 }
 
+/// # Errors
+/// Rejects unknown calibration fields, malformed profiles and invalid hardware geometry.
 pub fn load_profile(mut data: Value, calibration: Option<&Value>) -> Result<Value> {
     keys(&data["joints"], &ACTION_NAMES, &[], "joints")?;
     for name in ACTION_NAMES {
@@ -106,6 +108,8 @@ const COLUMNS: [&str; 5] = [
     "minimum_degrees",
     "maximum_degrees",
 ];
+/// # Errors
+/// Rejects duplicate or missing actuator names, invalid signs, offsets and limits.
 pub fn validate_mapping(data: &Value) -> Result<Value> {
     let mut projected = json!({});
     for key in COLUMNS {
@@ -122,7 +126,9 @@ pub fn validate_mapping(data: &Value) -> Result<Value> {
             !name.trim().is_empty() && names.insert(name),
             "actuator_names",
         )?;
-        check(number(&data["signs"][i], "signs")?.abs() == 1., "signs")?;
+        // Direction is a discrete sign, so near-unit values must be rejected.
+        let sign = number(&data["signs"][i], "signs")?;
+        check(matches!(sign, -1.0 | 1.0), "signs")?;
         number(&data["offsets_degrees"][i], "offsets_degrees")?;
         check(
             number(&data["minimum_degrees"][i], "minimum")?
@@ -133,6 +139,8 @@ pub fn validate_mapping(data: &Value) -> Result<Value> {
     Ok(projected)
 }
 
+/// # Errors
+/// Fails if any required joint or mapping field is missing or invalid.
 pub fn to_mapping(profile: &Value) -> Result<Value> {
     let mut columns: [Vec<Value>; 5] = Default::default();
     for name in ACTION_NAMES {
@@ -158,6 +166,8 @@ pub fn to_mapping(profile: &Value) -> Result<Value> {
     validate_mapping(&mapping)
 }
 
+/// # Errors
+/// Rejects conflicting sources, unreadable files, invalid JSON and invalid profiles.
 pub fn resolve_profile(profile: &str, calibration: &str, resolved: &str) -> Result<Value> {
     if !resolved.is_empty() {
         check(
@@ -172,12 +182,14 @@ pub fn resolve_profile(profile: &str, calibration: &str, resolved: &str) -> Resu
     } else {
         profile.to_owned()
     };
-    let patch = (!calibration.is_empty())
+    let overlay_data = (!calibration.is_empty())
         .then(|| read(Path::new(calibration)))
         .transpose()?;
-    load_profile(read(Path::new(&path))?, patch.as_ref())
+    load_profile(read(Path::new(&path))?, overlay_data.as_ref())
 }
 
+/// # Errors
+/// Rejects mixed legacy and profile sources or an invalid mapping or profile.
 pub fn resolve_mapping(
     mapping_file: &str,
     profile: &str,
@@ -196,10 +208,12 @@ pub fn resolve_mapping(
 }
 
 /// Project an already resolved profile without reordering devices.
+/// # Errors
+/// Fails for duplicate hardware definitions, unknown buses or invalid joint references.
 pub fn foundation_config(config: &Value, profile: &Value) -> Result<Value> {
     let mut result = match profile.get("foundation") {
         Some(f) => object(f, "foundation")?.clone(),
-        None => Default::default(),
+        None => serde_json::Map::new(),
     };
     for (k, v) in object(config, "config")? {
         if k == "robot_profile" {

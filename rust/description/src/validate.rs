@@ -100,14 +100,14 @@ pub fn transmission(t: &Value, version: u64) -> Result<()> {
 }
 
 // Profile validity only. Foundation owns the actual motor conversion.
-pub fn reachable(l: &Value, low: f64, high: f64) -> Result<()> {
-    let (a, b, c) = (
-        number(&l["L1"], "L1")?,
-        number(&l["L2"], "L2")?,
-        number(&l["B"], "B")?,
+pub fn reachable(link: &Value, low: f64, high: f64) -> Result<()> {
+    let (length_one, length_two, offset) = (
+        number(&link["L1"], "L1")?,
+        number(&link["L2"], "L2")?,
+        number(&link["B"], "B")?,
     );
     let (lo, hi) = (low.to_radians(), high.to_radians());
-    let valid = |cos: f64| (c - a * cos).abs() < b;
+    let valid = |cos: f64| (offset - length_one * cos).abs() < length_two;
     let first = (low / 180.).ceil();
     if first * 180. <= high {
         check(
@@ -120,15 +120,19 @@ pub fn reachable(l: &Value, low: f64, high: f64) -> Result<()> {
     }
     for angle in [lo, hi] {
         check(valid(angle.cos()), "unreachable linkage")?;
-        let y = c - a * angle.cos();
-        let root = (b * b - y * y).sqrt();
-        let slope = -a * angle.cos() - y * a * angle.sin() / root;
-        check(slope.abs() >= 1e-9 * a.max(1.), "singular linkage")?;
-        let x = root - a * angle.sin();
-        let d = x.hypot(c);
-        let cos = (a * a + d * d - b * b) / (2. * a * d);
-        check(d.is_finite() && cos.abs() <= 1. + 1e-10, "linkage assembly")?;
-        let degrees = (c.atan2(x) + cos.clamp(-1., 1.).acos()).to_degrees() - 90.;
+        let vertical = offset - length_one * angle.cos();
+        let root = (length_two * length_two - vertical * vertical).sqrt();
+        let slope = -length_one * angle.cos() - vertical * length_one * angle.sin() / root;
+        check(slope.abs() >= 1e-9 * length_one.max(1.), "singular linkage")?;
+        let horizontal = root - length_one * angle.sin();
+        let distance = horizontal.hypot(offset);
+        let cos = (length_one * length_one + distance * distance - length_two * length_two)
+            / (2. * length_one * distance);
+        check(
+            distance.is_finite() && cos.abs() <= 1. + 1e-10,
+            "linkage assembly",
+        )?;
+        let degrees = (offset.atan2(horizontal) + cos.clamp(-1., 1.).acos()).to_degrees() - 90.;
         check(
             (degrees - angle.to_degrees()).abs() <= 1e-6,
             "linkage branch",

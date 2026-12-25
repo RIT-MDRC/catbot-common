@@ -1,4 +1,4 @@
-//! Reproduce json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=True).
+//! Reproduce `json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=True)`.
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -8,15 +8,21 @@ fn quoted(s: &str, out: &mut String) {
         match c {
             34 | 92 => {
                 out.push('\\');
-                out.push(c as u8 as char);
+                out.push(char::from(c.to_le_bytes()[0]));
             }
             8 => out.push_str("\\b"),
             9 => out.push_str("\\t"),
             10 => out.push_str("\\n"),
             12 => out.push_str("\\f"),
             13 => out.push_str("\\r"),
-            32..=126 => out.push(c as u8 as char),
-            _ => out.push_str(&format!("\\u{c:04x}")),
+            32..=126 => out.push(char::from(c.to_le_bytes()[0])),
+            _ => {
+                out.push_str("\\u");
+                for shift in [12, 8, 4, 0] {
+                    let nibble = usize::from((c >> shift) & 15);
+                    out.push(char::from(b"0123456789abcdef"[nibble]));
+                }
+            }
         }
     }
     out.push('"');
@@ -55,10 +61,14 @@ fn encode(v: &Value, out: &mut String) {
                 let decimal = buf.format_finite(f);
                 if let Some((mantissa, exp)) = decimal.split_once('e') {
                     let sign = if exp.starts_with('-') { '-' } else { '+' };
-                    out.push_str(&format!(
-                        "{mantissa}e{sign}{:0>2}",
-                        exp.trim_start_matches(['-', '+'])
-                    ));
+                    out.push_str(mantissa);
+                    out.push('e');
+                    out.push(sign);
+                    let exponent = exp.trim_start_matches(['-', '+']);
+                    if exponent.len() == 1 {
+                        out.push('0');
+                    }
+                    out.push_str(exponent);
                 } else if f != 0.0 && f.abs() < 1e-4 {
                     let digits = decimal
                         .trim_start_matches('-')
@@ -81,6 +91,7 @@ fn encode(v: &Value, out: &mut String) {
         _ => out.push_str(&v.to_string()),
     }
 }
+#[must_use]
 pub fn profile_hash(profile: &Value) -> String {
     let mut s = String::new();
     encode(profile, &mut s);
