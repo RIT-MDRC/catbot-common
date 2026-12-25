@@ -75,6 +75,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2
+        with:
+          tool: cargo-llvm-cov@0.9.4
       - name: Locked native ARM64 build and contract replay
         working-directory: rust
         shell: bash
@@ -91,6 +94,22 @@ jobs:
           cargo test --workspace --locked
           RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
           cargo build --workspace --release --locked
+      - name: Enforce catbot_description production coverage
+        working-directory: rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup component add llvm-tools-preview
+          cargo llvm-cov --locked --package catbot_description \
+            --ignore-filename-regex '/(tests|benchmarks|target)/' \
+            --fail-under-lines 95 --fail-under-functions 100 --fail-under-regions 90 \
+            --show-missing-lines | tee "$RUNNER_TEMP/coverage.txt"
+          grep -Eq '^TOTAL[[:space:]]+[1-9]' "$RUNNER_TEMP/coverage.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catbot_description-coverage
+          path: ${{ runner.temp }}/coverage.txt
   rust-dependencies:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

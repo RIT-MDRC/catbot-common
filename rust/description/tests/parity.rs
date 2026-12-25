@@ -157,3 +157,72 @@ fn enum_codes_and_bundled_mapping() -> Result<(), Box<dyn Error>> {
     assert!(desc::resolve_profile("profile", "", "{}").is_err());
     Ok(())
 }
+
+#[test]
+fn missing_or_invalid_firmware_codes_are_not_defaults() {
+    let data = json!({"MotorState":{"IDLE":256},"InputMode":{"INACTIVE":-1}});
+    assert!(protocol::MotorState::Idle.code(&data).is_err());
+    assert!(protocol::InputMode::Inactive.code(&data).is_err());
+    assert!(protocol::ControlMode::PositionControl.code(&data).is_err());
+    assert!(protocol::load_protocol(Path::new("tests/absent-protocol.json")).is_err());
+}
+
+#[test]
+fn reject_incomplete_linkage_projection() {
+    let profile = json!({"transmissions":{"direct":{}},"joints":{
+        "hip":{"actuator_name":"front","mc":{"bus":"bus"},"transmission":"direct","screw_zero_offset_cm":1}
+    }});
+    assert!(
+        matches!(desc::foundation_config(&json!({"can_bus":{"bus":{}}}),&profile),
+        Err(desc::Error::Invalid(key)) if key=="linkage")
+    );
+}
+
+#[test]
+fn file_resolution() -> Result<(), Box<dyn Error>> {
+    // Exercise the default lookup in an isolated child without changing a
+    // process-wide variable or reading a developer's deployed configuration.
+    if std::env::var_os("CATBOT_TEST_HOME").is_some() {
+        let (_, Some(profile)) = desc::resolve_mapping("", "default", "~/offset.json", "")? else {
+            return Err("expected a resolved profile".into());
+        };
+        assert_eq!(profile["joints"]["fl_knee"]["model_offset_deg"], 12);
+        assert!(matches!(
+            desc::resolve_profile("absent.json", "", ""),
+            Err(desc::Error::File(..))
+        ));
+        assert!(matches!(
+            desc::resolve_profile("", "", "{"),
+            Err(desc::Error::Json(_))
+        ));
+        return Ok(());
+    }
+    let home = std::env::temp_dir().join(format!("catbot-home-{}", std::process::id()));
+    let config = home.join(".config/catbot");
+    fs::create_dir_all(&config)?;
+    let profile = Command::new("python3")
+        .env(
+            "PYTHONPATH",
+            "../../src/catbot_description:../../src/catbot_description/test",
+        )
+        .args([
+            "-c",
+            "import json, mapping_fixture; print(json.dumps(mapping_fixture.profile_values()))",
+        ])
+        .output()?;
+    assert!(profile.status.success());
+    fs::write(config.join("robot.json"), profile.stdout)?;
+    fs::write(
+        home.join("offset.json"),
+        r#"{"joints":{"fl_knee":{"model_offset_deg":12}}}"#,
+    )?;
+    let status = Command::new(std::env::current_exe()?)
+        .args(["--exact", "file_resolution"])
+        .env_remove("CATBOT_ROBOT_PROFILE")
+        .env("HOME", &home)
+        .env("CATBOT_TEST_HOME", &home)
+        .status()?;
+    fs::remove_dir_all(home)?;
+    assert!(status.success());
+    Ok(())
+}

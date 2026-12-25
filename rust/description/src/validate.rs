@@ -184,7 +184,10 @@ fn geometry(v: &mut Value) -> Result<()> {
         ],
         "geometry",
     )?;
-    for (k, x) in v.as_object_mut().ok_or_else(|| invalid("geometry"))? {
+    let Value::Object(fields) = v else {
+        return Err(invalid("geometry"));
+    };
+    for (k, x) in fields {
         if k == "torso_size_m" {
             check(vector(x, 3, k)?.iter().all(|n| *n > 0.), k)?;
         } else {

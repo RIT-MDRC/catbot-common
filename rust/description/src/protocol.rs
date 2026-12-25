@@ -93,16 +93,13 @@ pub fn validate_protocol(data: &Value) -> Result<u64> {
 /// Fails for unreadable or invalid protocol data or a missing configured DBC file.
 pub fn load_protocol(path: &Path) -> Result<Value> {
     let path = expand(path);
-    let mut data = read(&path)?;
+    let root = path
+        .canonicalize()
+        .map_err(|e| crate::Error::File(path, e))?;
+    let mut data = read(&root)?;
     validate_protocol(&data)?;
     if let Some(dbc) = data.get("dbc_file") {
-        let root = path
-            .canonicalize()
-            .map_err(|e| crate::Error::File(path, e))?;
-        let file = root
-            .parent()
-            .ok_or_else(|| invalid("protocol path"))?
-            .join(expand(Path::new(string(dbc, "dbc_file")?)));
+        let file = root.with_file_name(expand(Path::new(string(dbc, "dbc_file")?)));
         check(file.is_file(), "dbc_file")?;
         data["dbc_file"] = Value::from(file.to_string_lossy().as_ref());
     }

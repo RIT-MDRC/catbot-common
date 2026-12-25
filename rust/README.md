@@ -39,7 +39,7 @@ boundary and rejection tests where applicable. Use Cargo's test runner.
 The parity test launches the Python oracle with synthetic fixtures. It
 reports the first divergent field and includes negative controls. Review
 trace changes against both the source JSON and Python before accepting.
-Use llvm-cov for branch review before choosing coverage floors.
+
 
 
 ## Mandatory dependency audit
@@ -49,3 +49,18 @@ with cargo-deny 0.22.3. CI fails on vulnerabilities, yanked versions,
 unapproved licenses or sources, duplicate versions, wildcard registry
 dependencies and Tokio. Local path dependencies are permitted. Review
 new exceptions in the common policy together with the affected lockfiles.
+
+## Coverage
+
+From rust/ with cargo-llvm-cov 0.9.4 and llvm-tools-preview installed:
+
+```sh
+cargo llvm-cov --locked --package catbot_description \
+  --ignore-filename-regex '/(tests|benchmarks|target)/' \
+  --fail-under-lines 95 --fail-under-functions 100 --fail-under-regions 90 \
+  --show-missing-lines
+```
+
+CI checks production code in this crate independently. Preserve parity,
+boundary and rejection cases. Review missed lines and regions before
+changing behavior. Coverage does not establish hardware correctness.
