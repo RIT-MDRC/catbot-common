@@ -1,0 +1,41 @@
+# Description agreement
+
+Run from rust/ with Python 3 available. Source JSON remains in
+src/catbot_description/catbot_description. No ROS or hardware is needed.
+A standalone common checkout and the Pi checkout each own their Cargo.lock.
+
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo test --workspace --locked
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+    cargo build --release --workspace --locked
+
+Use Rust 2024 with Rust 1.89.0 as the pinned toolchain and MSRV. CI uses
+native ARM64 Linux for both workspaces. Deploy future executables built on
+a Humble-compatible ARM64 image, with version and checksum. Do not rely on
+the runner's libc for deployment. No executable is deployed in Phase 1.
+Review lock changes, licenses, provenance and advisories before adding crates.
+Use crates.io and checked-in paths only. Keep serde_json order and float
+round trips, SHA-256, ryu and thiserror. Vendor from the lock for offline
+builds when needed. No dependency downloads at robot startup.
+
+Use standard threads and bounded channels. Revisit Tokio only with measured
+I/O contention and explicit cancellation tests. Logic returns typed errors.
+Map errors to the stable wire text in the adapter. Log context separately
+via ROS logging at info for transitions, warn for degradation, error for
+faults and debug for samples. Use monotonic time passed into logic and
+inject timestamps in tests. Use launch parameters for operational values.
+Do not panic on control errors. An unexpected panic terminates the worker,
+invalidates readiness and requires supervised recovery before forwarding.
+Hardware fail-safe behavior must be verified separately.
+
+Workspace lints forbid unsafe and unchecked results. No inline exemptions.
+Review generated ROS code separately. Use named units and thresholds,
+snake_case functions, PascalCase types, small modules by responsibility,
+and concise comments for invariants. Every behavioral change needs normal,
+boundary and rejection tests where applicable. Use Cargo's test runner.
+The parity test launches the Python oracle with synthetic fixtures. It
+reports the first divergent field and includes negative controls. Review
+trace changes against both the source JSON and Python before accepting.
+Use llvm-cov for branch review and cargo-deny for dependency reviews once
+installed. Neither is a required numeric coverage gate in Phase 1.
