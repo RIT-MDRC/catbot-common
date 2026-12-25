@@ -101,13 +101,13 @@ jobs:
           tool: cargo-deny@0.22.3
       - name: Check locked advisories, licenses, bans and sources
         working-directory: rust
-        run: cargo deny --locked check --config deny.toml advisories licenses bans sources
+        run: cargo deny --locked --config deny.toml check advisories licenses bans sources
       - name: Prove a forbidden dependency fails the check
         working-directory: rust
         run: |
           control="$RUNNER_TEMP/forbidden.toml"
           printf '[bans]\ndeny = [{ name = "serde_json" }]\n' > "$control"
-          if cargo deny --locked check --config "$control" bans > "$RUNNER_TEMP/control.log" 2>&1; then
+          if cargo deny --locked --config "$control" check bans > "$RUNNER_TEMP/control.log" 2>&1; then
             echo "The deliberately forbidden dependency passed"
             exit 1
           fi
