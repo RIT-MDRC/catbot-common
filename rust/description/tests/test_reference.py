@@ -5,6 +5,10 @@ import json
 import sys
 from pathlib import Path
 
+from catbot_description.profile import validate_mapping
+from catbot_description.protocol import PROTOCOL, load_protocol
+from mapping_fixture import mapping_values, profile_values
+
 from catbot_description import (
     ACTION_NAMES,
     foundation_config,
@@ -13,9 +17,6 @@ from catbot_description import (
     timing,
     to_mapping,
 )
-from catbot_description.profile import validate_mapping
-from catbot_description.protocol import PROTOCOL, load_protocol
-from mapping_fixture import mapping_values, profile_values
 
 
 def evaluate(case):
